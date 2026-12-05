@@ -1,0 +1,9 @@
+node_modules/
+dist/
+rev/
+__pycache__/
+*.pyc
+*.png
+*.zip
+.DS_Store
+.wrangler/

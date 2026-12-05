@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// The site's language, settled before anything draws (the scripts read it from <html lang>): ?lang=ar or ?lang=en in the address
+// (kept for next time), else the visitor's last choice, else the browser's own language, else English. Arabic reads right to left.
+(function () {
+  var l = 'en', d = document.documentElement;
+  try {
+    var q = new URLSearchParams(location.search).get('lang'), s = localStorage.getItem('zya-lang');
+    if (q === 'ar' || q === 'en') { l = q; localStorage.setItem('zya-lang', q); localStorage.removeItem('zya-tapes'); }
+    else if (s === 'ar' || s === 'en') l = s;
+    else l = /^ar\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'ar' : 'en';
+  } catch (e) {}
+  d.lang = l; d.dir = l === 'ar' ? 'rtl' : 'ltr';
+})();
+</script>
+<title>Yousef Alzahrani</title>
+<meta name="description" content="Yousef Alzahrani: Lead Software Engineer at NTIS, Jeddah. Backend systems, Linux, cloud and HPC.">
+<meta name="theme-color" content="#0b0a0a">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cstyle%3Epolygon%7Bfill:%23000%7D@media (prefers-color-scheme:dark)%7Bpolygon%7Bfill:%23fff%7D%7D%3C/style%3E%3Cpolygon points='0 30.12 0 22.92 16 14 16 21.57 6 26.38 6 26.66 16 31.48 16 39'/%3E%3Cpolygon points='31 7 23.98 43 19 43 26.02 7'/%3E%3Cpolygon points='50 30.12 34 39 34 31.48 44.03 26.66 44.03 26.38 34 21.57 34 14 50 22.92'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Yousef Alzahrani · Lead Software Engineer">
+<meta property="og:description" content="A night desk in Jeddah where every object is a piece of my work. Backend systems, Linux, cloud and HPC.">
+<meta property="og:url" content="https://zya.sa/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://zya.sa/">
+<link rel="modulepreload" href="vendor/three/build/three.core.min.js">
+<link rel="modulepreload" href="vendor/three/build/three.module.min.js">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=VT323&family=Amiri:wght@400;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Gulzar&family=Noto+Naskh+Arabic:wght@400;700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three/build/three.module.min.js",
+  "three/addons/":"./vendor/three/examples/jsm/"
+}}
+</script>
+<style>
+/*
+VOICE: a quiet late-night desk in Jeddah, warm lamp, humid air, the Corniche outside.
+IDEA: Felix-style room where each object on the desk is one piece of Yousef's work.
+PICTURE: real-time Three.js room; the CRT is the hub and plays each object's "tape".
+COLOUR and TYPE: night navy and sodium amber, CRT in Saudi green; IBM Plex Mono UI, Plex Sans body, VT323 on screens.
+LAYOUT: full-bleed canvas, nav top, detail sheet right (bottom on phones), text-only lo-fi version.
+*/
+:root{color-scheme:dark;--ink:#f3ead8;--dim:#b9ab93;--line:rgba(243,234,216,.16);--glass:rgba(18,14,12,.72);--amber:#ffb15c;--green:#7ff0b8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0b0a0a;color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow:hidden}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:6px}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px max(3vw,16px);pointer-events:none;z-index:16;flex-wrap:wrap;transition:background .3s}
+header::before{content:"";position:absolute;inset:0 0 -36px;background:linear-gradient(rgba(8,6,5,.5),rgba(8,6,5,0));pointer-events:none;z-index:-1}
+body.lofi header{background:rgba(18,16,14,.94);border-bottom:1px solid var(--line)}
+body.lofi header::before{display:none}
+header>*{pointer-events:auto}
+.brand{font:600 15px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;letter-spacing:.04em;text-shadow:0 1px 8px rgba(0,0,0,.7);padding:10px 0}
+.brand span{font:600 15px/1 "IBM Plex Sans Arabic",sans-serif;color:var(--dim);margin-left:10px;letter-spacing:0;display:inline-block}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+nav button{font:500 15px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;padding:12px 12px;min-height:44px;color:#efe4cf;text-shadow:0 1px 8px rgba(0,0,0,.8);border-radius:8px}
+nav button:hover,nav button[aria-current=true]{background:rgba(255,177,92,.14);color:#fff}
+#tag{position:fixed;z-index:6;pointer-events:none;font:500 13px/1.2 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;padding:7px 10px;border-radius:7px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px);opacity:0;transform:translate(14px,14px);transition:opacity .15s;white-space:nowrap}
+#tag small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+#panel{position:fixed;z-index:7;top:84px;right:max(3vw,16px);bottom:84px;width:min(420px,38vw);background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);padding:26px 26px 20px;overflow:auto;transform:translateX(calc(100% + 40px));transition:transform .55s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
+#panel.open{transform:none}
+#panel:not(.open){visibility:hidden;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s}
+#panel.mini:not(.open){transform:translateX(calc(-100% - 60px))}
+#panel.mini{top:auto;bottom:76px;right:auto;left:max(3vw,16px);width:min(340px,80vw);max-height:none;padding:18px 20px 12px}
+#panel.mini h2{font-size:24px}
+#panel .grab{display:none;flex:none;align-items:center;justify-content:center;width:100%;height:28px;padding:0;min-height:0;border-radius:16px 16px 0 0;cursor:pointer}
+#panel .grab i{display:block;width:40px;height:4px;border-radius:2px;background:var(--dim);opacity:.6}
+#panel.mini .meta{margin-bottom:6px}
+body.out #hint{opacity:0!important}
+#panel .ch{font:500 13px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--green);display:flex;justify-content:space-between;margin-bottom:16px}
+#panel h2{font:600 30px/1.08 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:0 0 6px;text-wrap:balance}
+#panel .ar{font:600 20px/1.3 "IBM Plex Sans Arabic",sans-serif;color:var(--dim);margin:0 0 10px}
+#panel .meta{font:500 14px/1.4 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--amber);margin:0 0 16px}
+#panel p{margin:0 0 14px;color:#e8dcc5}
+#panel ul{margin:0 0 14px;padding-inline-start:18px;color:#e8dcc5}
+#panel li{margin-bottom:6px}
+#panel .tags,.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px;padding:0;list-style:none}
+.tags li{font:500 13px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;padding:7px 9px;border-radius:6px;background:rgba(127,240,184,.1);color:var(--green);margin:0}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.links a,.pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);text-decoration:none;font:500 14px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace}
+.links a:hover,.pill:hover{border-color:var(--amber);color:#fff}
+[lang=ar]{font-family:"IBM Plex Sans Arabic",sans-serif}.pill[lang=ar]{font:600 15px/1 "IBM Plex Sans Arabic",sans-serif}
+.links small{color:var(--dim);font-size:13px}
+.rows{list-style:none;padding:0!important;margin:0 0 16px!important}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);margin:0!important}
+.rows li b{font-weight:600}
+.rows li span{font:500 13px/1.5 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim);white-space:nowrap}
+.rows li p{grid-column:1/-1;margin:0!important;font-size:15px}
+.rows button{text-align:start;font-weight:600;padding:0;min-height:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.rows button:hover{text-decoration-color:var(--amber)}
+.pnav{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
+.note{font-size:13px;color:var(--dim)}
+.note .m{display:none}
+.zoomhint{margin:-2px 0 10px}
+@media (hover:none){.note .d{display:none}.note .m{display:inline}}
+#controls{position:fixed;z-index:16;right:max(3vw,16px);bottom:16px;display:flex;gap:6px;align-items:center;justify-content:flex-end;opacity:.55;transition:opacity .3s}
+#controls:hover,#controls:focus-within{opacity:1}
+@media (hover:none){#controls{opacity:.8}}
+body.lofi #bSound,body.lofi #bRes{display:none}
+#controls button{width:40px;height:40px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 11px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;letter-spacing:.03em;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px)}
+#controls button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#controls button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
+body.lofi #bLofi{width:auto;padding:0 14px;border-radius:20px;font:500 13px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace}
+@media (pointer:coarse){#controls button{width:44px;height:44px}}
+#bTape{color:#ff8a78;border-color:rgba(255,90,70,.5)!important}
+body.day #bTape{color:#b8321f}
+body.lofi #bTape{display:none}
+#hint{position:fixed;z-index:4;left:max(3vw,16px);bottom:24px;font:500 13px/1.4 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:#d9ccb3;text-shadow:0 1px 6px #000;max-width:min(520px,60vw)}
+#boot{position:fixed;inset:0;z-index:20;background:#060807;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;transition:opacity .9s}
+#boot .cur{display:inline-block;margin-left:8px;animation:blink 1s steps(1) infinite;will-change:opacity}
+@keyframes blink{50%{opacity:0}}
+#bootFail{font:14px/1.7 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim);text-align:center;max-width:min(520px,90vw);padding:0 16px}
+#bootFail a{color:var(--ink)}
+#bootFail button{border:1px solid var(--line);border-radius:10px;padding:0 16px;min-height:44px;margin-top:6px}
+#boot.gone{opacity:0;pointer-events:none}
+#bootSkip{font:500 14px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:0 16px;min-height:44px}
+#bootSkip:hover{color:var(--ink);border-color:var(--amber)}
+#bLofi.wait{cursor:progress;opacity:.75}#bLofi.wait svg{animation:blink 1.2s steps(1) infinite}
+#bLofi.ready{border-color:var(--amber);box-shadow:0 0 0 0 rgba(255,177,92,.6);animation:ready 1.6s ease-out 3}
+@keyframes ready{0%{box-shadow:0 0 0 0 rgba(255,177,92,.6)}100%{box-shadow:0 0 0 14px rgba(255,177,92,0)}}
+#lofiStatus .wait{font:500 13px/1.5 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim)}
+body.lofi #controls{opacity:.95}
+/* the résumé viewer (src/02-viewer.js) */
+#cv{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#0e0c0a;color:var(--ink)}
+#cv[hidden]{display:none}
+body.cvopen{overflow:hidden}
+.cvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(2vw,12px);border-bottom:1px solid var(--line);background:rgba(24,20,16,.92)}
+.cvg{display:flex;gap:4px;align-items:center}
+.cvbar button{width:40px;height:40px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;font:500 20px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace}
+.cvbar button.txt{width:auto;padding:0 10px;font-size:13px}
+.cvbar button:hover:not(:disabled){border-color:var(--line);color:#fff}
+.cvbar button[aria-pressed=true]{background:rgba(255,177,92,.16);border-color:rgba(255,177,92,.55);color:#fff}
+.cvbar button:disabled{opacity:.35;cursor:default}
+#cv svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cvbar button.txt{gap:7px}.cvdot{width:9px;height:9px;border-radius:50%;background:var(--hc,#ffd84d);box-shadow:0 0 0 1.5px rgba(0,0,0,.35);margin-inline-start:-1px}
+.cvsw{display:inline-flex;gap:4px;align-items:center;margin-block:0;margin-inline:2px 6px}.cvsw[hidden]{display:none}
+.cvbar .cvsw button,.cvbar .cvsw button:hover:not(:disabled),.cvpop button[data-pcol]{width:28px;height:28px;border-radius:50%;background:var(--c);border:2px solid rgba(255,255,255,.22);padding:0}
+.cvbar .cvsw button[aria-pressed=true],.cvpop button[data-pcol][aria-pressed=true]{background:var(--c);border-color:#fff;box-shadow:0 0 0 2px var(--c)}
+.cvpop{position:absolute;z-index:3;display:flex;gap:5px;align-items:center;padding:6px;border-radius:12px;background:rgba(24,20,16,.97);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);color:var(--ink);white-space:nowrap}
+.cvpop button.txt{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 9px;border-radius:8px;border:1px solid transparent;font:500 13px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:inherit}
+.cvpop button.txt:hover{border-color:var(--line);color:#fff}.cvpop svg{width:17px!important;height:17px!important}
+body.day .cvpop{background:rgba(255,252,246,.98);color:#1d1710}body.day .cvpop button.txt:hover{color:#120d08}
+.cvdl{position:relative;margin-inline-start:auto}
+.cvbar .cvdl .cvget{width:auto;min-height:40px;padding:0 16px;white-space:nowrap;gap:8px;border:1px solid var(--amber);border-radius:10px;background:var(--amber);color:#1b1309;font:600 14px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace}
+.cvbar .cvdl .cvget:hover:not(:disabled){background:#ffc685;border-color:#ffc685;color:#120c06}.cvdl .cvget svg{width:17px;height:17px;stroke-width:2.1}
+.cvmenu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:12px;background:rgba(24,20,16,.98);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.cvmenu[hidden]{display:none}
+.cvq{margin:4px 14px 6px;font:500 13px/1.3 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim)}body.day .cvq{color:#6b5d48}
+.cvbar .cvmenu button{width:auto;height:auto;min-height:42px;justify-content:flex-start;gap:9px;padding:0 14px;border-radius:8px;font:500 14px/1.2 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;white-space:nowrap}
+.cvbar .cvmenu button:hover{background:rgba(255,177,92,.12);border-color:transparent}
+body.day .cvmenu{background:rgba(255,252,246,.98)}
+.cvpages{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.cvcol{display:flex;flex-direction:column;align-items:center;gap:calc(var(--pw,600px)*.03);padding:16px;width:max-content;min-width:100%;box-sizing:border-box}
+.cvpage{position:relative;width:var(--pw,600px);aspect-ratio:612/792;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.45);touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv[data-tool=hl] .cvpage,#cv[data-tool=pen] .cvpage,#cv[data-tool=erase] .cvpage{touch-action:none;cursor:crosshair}
+#cv[data-tool=note] .cvpage{cursor:copy}
+.cvpage img,.cvpage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cvpage canvas{mix-blend-mode:multiply;pointer-events:none}
+.cvnotes{position:absolute;inset:0;pointer-events:none}
+.cvnote{position:absolute;pointer-events:auto;width:calc(var(--pw,600px)*.3);background:#fff3a6;color:#2b2414;border-radius:4px;box-shadow:0 2px 9px rgba(0,0,0,.25);font:400 max(11px,calc(var(--pw,600px)*.016))/1.4 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;user-select:text;-webkit-user-select:text}
+.cvnbar{display:flex;justify-content:space-between;align-items:center;padding:0;padding-inline-start:8px;cursor:grab;touch-action:none;font:600 10px/1 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;letter-spacing:.06em;text-transform:uppercase;color:#8a7a3c}
+.cvnbar button{width:28px;height:24px;font-size:17px;color:#8a7a3c}
+.cvnote textarea{display:block;width:100%;box-sizing:border-box;border:0;margin:0;background:transparent;resize:none;padding:0 8px 8px;font:inherit;color:inherit;overflow:hidden;outline:none}
+.cvmsg{margin:0;padding:8px 16px calc(8px + env(safe-area-inset-bottom));font:500 12.5px/1.45 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
+body.day #cv{background:#ece6da;color:#1d1710}body.day .cvbar{background:rgba(250,246,238,.94)}
+body.day .cvbar button:hover:not(:disabled),body.day .cvbar button[aria-pressed=true]{color:#120d08}
+body.day .cvpage{box-shadow:0 6px 26px rgba(60,40,20,.25)}
+#boot pre{direction:ltr;font:22px/1.35 "VT323",monospace;color:var(--green);margin:0;min-width:300px;text-shadow:0 0 8px rgba(127,240,184,.5)}
+#lofi{position:fixed;inset:0;z-index:15;overflow:auto;background:#12100e;display:none}
+#lofi.on{display:block}
+#lofi .wrap{max-width:860px;margin:0 auto;padding:110px max(5vw,18px) 120px}
+.phoneweb{width:390px;height:834px;border-radius:44px;overflow:hidden;background:#f5f2e9;opacity:0;transition:opacity .6s;pointer-events:none}
+.phoneweb.on{opacity:1;pointer-events:auto}
+.phoneweb iframe{border:0;width:100%;height:100%;display:block}
+#lofi h1{font:600 clamp(36px,6vw,52px)/1.05 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:0 0 6px}
+#lofi .ar{font:600 22px/1.3 "IBM Plex Sans Arabic",sans-serif;color:var(--dim);margin:0 0 12px}
+#lofi h2{font:600 22px/1.2 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:48px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+#lofi h3{font:600 18px/1.3 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:22px 0 4px}
+#lofi p{max-width:68ch;color:#e3d7c0}
+#lofi .meta{font:500 14px/1.4 "IBM Plex Mono","IBM Plex Sans Arabic",monospace;color:var(--amber);margin:0 0 6px}
+.m{display:none}@media (max-width:760px){.m{display:inline}.d{display:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:760px){
+  header{padding:12px 12px;row-gap:4px}
+  nav button{font-size:13px;padding:10px 8px}
+  nav{order:2;flex-basis:100%;margin-inline-start:0} #bLang{order:1;margin-inline-start:auto;min-height:36px;padding:0 10px} /* the switch shares the name's row */
+  .cvbar button{width:36px;height:36px}.cvbar .cvz,.cvbar .cvsw{display:none!important}.cvbar .cvdl .cvget{min-height:38px;padding:0 14px}
+  .cvbar{gap:6px 8px;padding:8px}.cvcol{padding:8px}
+  /* the sheet opens as a short peek (title, first lines) so the object stays in view above it; tap or swipe up for the rest */
+  #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:72vh;transform:translateY(calc(100% + 20px));padding:0;display:flex;flex-direction:column;overflow:hidden;transition:transform .55s cubic-bezier(.2,.8,.2,1),max-height .42s cubic-bezier(.2,.8,.2,1)}
+  #panel .pc{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 18px 14px}
+  #panel .grab{display:flex}
+  body.peek #panel{max-height:var(--peek,180px);touch-action:none}
+  body.peek #panel .pc{overflow:hidden;cursor:pointer;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
+  #panel.mini .grab{display:none}
+  #panel.mini .pc{padding:0}
+  #panel h2{font-size:24px}
+  #hint{left:12px;right:12px;bottom:66px;max-width:none;font-size:12px;text-align:center}
+  #controls{left:12px;right:12px;bottom:12px;justify-content:center}
+  body.sheet #controls{opacity:0;pointer-events:none}
+}
+#panel .alt{font:600 15px/1.3 "IBM Plex Mono",monospace;color:var(--dim);margin:0 0 10px;letter-spacing:.03em}
+#lofi .alt{font:600 17px/1.3 "IBM Plex Mono",monospace;color:var(--dim);margin:0 0 12px;letter-spacing:.03em}
+#panel h3.sk{font:600 15px/1.3 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:14px 0 4px}
+#panel h3.ed{font:600 17px/1.3 "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;margin:18px 0 2px}
+#bLang{font:500 14px/1 "IBM Plex Mono",monospace;padding:0 12px;min-height:40px;color:#efe4cf;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#bLang:hover{background:rgba(255,177,92,.14);color:#fff}
+#bLang:lang(ar){font:600 16px/1 "IBM Plex Sans Arabic",sans-serif}
+body.day #bLang{color:#2a2118;text-shadow:0 1px 8px rgba(255,255,255,.8)}
+/* Arabic: the page reads right to left (index.html's first script sets <html lang dir>); the panel, the round buttons and the
+   hint move to the other side on wide screens; phones keep the bottom sheet as it is */
+[dir=rtl] .brand{font:600 17px/1 "IBM Plex Sans Arabic",sans-serif;letter-spacing:0}
+[dir=rtl] .brand span{font:600 13px/1 "IBM Plex Mono",monospace;letter-spacing:.04em;margin:0 10px 0 0}
+[dir=rtl] nav button{font:500 16px/1 "IBM Plex Sans Arabic","IBM Plex Mono",sans-serif}
+[dir=rtl] #panel h2,[dir=rtl] #lofi h1,[dir=rtl] #lofi h2,[dir=rtl] #lofi h3{line-height:1.35}
+[dir=rtl] .pill,[dir=rtl] .links a{font-size:15px}
+[dir=rtl] .tags li{font-size:14px}
+[dir=rtl] #controls button,[dir=rtl] .cvnbar{letter-spacing:0}
+/* labels set in Plex Mono take their Arabic from Plex Sans Arabic, but their spaces would stay Mono-wide: in Arabic they're set in
+   Plex Sans Arabic first (the teletext line keeps its Mono) */
+[dir=rtl] #tag,[dir=rtl] #panel .meta,[dir=rtl] .tags li,[dir=rtl] .links a,[dir=rtl] .pill,[dir=rtl] .rows li span,[dir=rtl] #hint,[dir=rtl] #bootSkip,[dir=rtl] #bootFail,[dir=rtl] #lofiStatus .wait,[dir=rtl] body.lofi #bLofi,[dir=rtl] .cvbar button,[dir=rtl] .cvbar .cvdl .cvget,[dir=rtl] .cvbar .cvmenu button,[dir=rtl] .cvpop button.txt,[dir=rtl] .cvq,[dir=rtl] .cvnbar,[dir=rtl] .cvmsg,[dir=rtl] #lofi .meta{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+[dir=rtl] #panel.mini{left:auto;right:max(3vw,16px)}
+[dir=rtl] #panel.mini:not(.open){transform:translateX(calc(100% + 60px))}
+@media (min-width:761px){
+  [dir=rtl] #panel{right:auto;left:max(3vw,16px);transform:translateX(calc(-100% - 40px))}
+  [dir=rtl] #panel.open{transform:none}
+  [dir=rtl] #controls{right:auto;left:max(3vw,16px)}
+  [dir=rtl] #hint{left:auto;right:max(3vw,16px)}
+}
+/* day: the light/dark setting picks the time of day, and the interface follows it */
+body.day{color-scheme:light;--ink:#231b13;--dim:#6a5c4b;--line:rgba(35,27,19,.17);--glass:rgba(250,247,241,.8);--amber:#a4531a;--green:#166d48}
+body.day header::before{background:linear-gradient(rgba(250,247,241,.78),rgba(250,247,241,0))}
+body.day .brand{text-shadow:0 1px 8px rgba(255,255,255,.75)}
+body.day nav button{color:#2a2118;text-shadow:0 1px 8px rgba(255,255,255,.8)}
+body.day nav button:hover,body.day nav button[aria-current=true]{background:rgba(164,83,26,.12);color:#120d08}
+body.day #panel p,body.day #panel ul{color:#3a2f24}
+body.day .links a:hover,body.day .pill:hover{color:#120d08}
+body.day .tags li{background:rgba(22,109,72,.1)}
+body.day #lofi{background:#f5f0e6}
+body.day #lofi p{color:#3a2f24}
+body.day.lofi header{background:rgba(245,240,230,.94)}
+@media (prefers-reduced-motion:reduce){#panel,#boot{transition:none}#boot .cur,#bLofi.ready,#bLofi.wait svg{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<header>
+  <button class="brand" data-go="home" aria-label="Yousef Alzahrani, home">YOUSEF ALZAHRANI<span lang="ar" dir="rtl">يوسف الزهراني</span></button>
+  <nav aria-label="Sections">
+    <button data-go="about">About</button>
+    <button data-go="work">Work</button>
+    <button data-go="projects">Projects</button>
+    <button data-go="contact">Contact</button>
+    <button data-go="window">Outside</button>
+  </nav>
+  <button id="bLang" type="button" lang="ar" title="اقرأ الموقع بالعربية">عربي</button>
+</header>
+<div id="tag" aria-hidden="true"></div>
+<aside id="panel" aria-live="polite" aria-label="Details" inert></aside>
+<div id="controls">
+  <button id="bTape" type="button" aria-label="Eject the tape" title="Eject the tape" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15h14L12 6z"/><path d="M5 19h14"/></svg></button>
+  <button id="bDay" type="button"></button>
+  <button id="bSound" type="button" aria-pressed="false" aria-label="Sound" title="Sound is off. Press to turn it on."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+  <button id="bRes" type="button" aria-pressed="false" aria-label="Maximum resolution" title="Resolution follows what your device can handle. Press for the sharpest picture.">HD</button>
+  <button id="bLofi" type="button" aria-pressed="false" aria-label="Text version" title="Text version"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 15.5h7M9 19h4"/></svg></button>
+</div>
+<div id="hint"><span class="d">Click anything on the desk, or the window to look outside. Esc goes back, arrow keys browse.</span><span class="m">Tap anything on the desk, or the window to look outside. Pinch to step back out.</span></div>
+<div id="boot"><pre id="bootText">▶▶ LOADING        CH 00<span class="cur">▮</span></pre><button id="bootSkip" type="button" hidden>Read the text version →</button><div id="bootFail" hidden></div></div>
+<section id="lofi" aria-label="Text version"><div class="wrap" id="lofiWrap"></div></section>
+<noscript><div style="padding:40px;font-family:sans-serif;color:#eee;background:#111;position:fixed;inset:0;overflow:auto">
+<h1>Yousef Alzahrani</h1><p>Lead Software Engineer @ NTIS, Jeddah.</p><p><a href="mailto:yaz@outlook.sa">yaz@outlook.sa</a> · <a href="https://www.linkedin.com/in/yousefaz/">LinkedIn</a> · <a href="https://github.com/ZYousef">GitHub</a> · <a href="https://x.com/j0ezh">X</a></p><p><a href="resume.pdf" download="Yousef-Alzahrani-Resume.pdf">Download the resume (PDF)</a></p></div></noscript>
+<script>
+(function () {
+  function fail() { var b = document.getElementById('boot'), f = document.getElementById('bootFail'); if (!f || !b || b.classList.contains('gone') || !f.hidden) return; f.hidden = false;
+    var ar = document.documentElement.lang === 'ar';
+    f.innerHTML = '<p>' + (ar ? 'الغرفة ثلاثية الأبعاد تتأخر في التحميل.' : 'The 3D room is taking a while.') + '</p><p><a href="mailto:yaz@outlook.sa">yaz@outlook.sa</a> · <a href="https://www.linkedin.com/in/yousefaz/">LinkedIn</a> · <a href="https://github.com/ZYousef">GitHub</a> · <a href="resume.pdf" download="Yousef-Alzahrani-Resume.pdf">' + (ar ? 'السيرة الذاتية (PDF، بالإنجليزية)' : 'Resume (PDF)') + '</a></p><p><button type="button" onclick="location.reload()">' + (ar ? 'حاول مجددًا' : 'Try again') + '</button></p>'; }
+  setTimeout(function () { if (!window.__roomUp) fail(); }, 15000);
+  addEventListener('error', function () { setTimeout(fail, 4000); });
+})();
+</script>
+<script src="assets/sulala.js"></script>
+<script src="assets/diploma.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

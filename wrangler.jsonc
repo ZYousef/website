@@ -1,0 +1,6 @@
+// Cloudflare: serves dist/ as static assets (requests to static assets are free). Run python3 build.py, then npx wrangler deploy.
+{
+  "name": "zya-sa",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist" }
+}
