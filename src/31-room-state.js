@@ -9,7 +9,7 @@ function goTo(id) { // the panel is already open (select, 03): bring the room al
   if (id.startsWith('job-')) loadTape(+id.slice(4)); else channel(id); // a playing tape keeps the screen (see channel)
   narrFocus(); narrUI();
   if (id === 'window') cityNow(); // (a light device only fetches the live city now: 35)
-  const v = focusView(it.obj); flyTo(v, id === 'window' ? 1.8 : 1.1);
+  const v = focusView(it.obj); flyTo(v, id === 'window' ? 1.8 : 1.1); EYE.t = eyeFor(it.obj);
   if (it.zoom) { zoomStart(it.obj, v, it.zoom); if (it.edu !== undefined) setTimeout(() => current === id && OBJ.sharpDip?.(it.edu), 500); } else zoomEnd(); // diplomas, the résumé: zoomable
   if (id === 'resume') OBJ.resume.load();
   if (id === 'xbloom') startBrew();
@@ -18,7 +18,7 @@ function goTo(id) { // the panel is already open (select, 03): bring the room al
   blip();
 }
 LIVE.go = goTo;
-LIVE.home = () => { zoomEnd(); cam.zoom = 1; flyTo(homeView()); channel('home'); narrFocus(); narrUI(); };
+LIVE.home = () => { zoomEnd(); EYE.t = [1, 1]; cam.zoom = 1; flyTo(homeView()); channel('home'); narrFocus(); narrUI(); };
 LIVE.text = on => { // the text version pauses a playing tape; the room picks it up again
   if (on) { NARR.resume = NARR.on; narrStop(); } else if (NARR.resume) { NARR.resume = false; if (TAPE.cur >= 0 && TV.on) narrPlay(TAPE.cur); } narrUI();
 };

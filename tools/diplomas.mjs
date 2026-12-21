@@ -2,13 +2,12 @@
 // Draw the two KFUPM diplomas that hang in the room: node tools/diplomas.mjs  (after npm install; set CHROME to a Chrome or Chromium
 // if there's none in a usual place)
 //
-// Writes assets/room/diploma-ms.webp and diploma-bs.webp (for the wall) and …-big.webp (2048 px across, for reading one up close).
+// Writes assets/room/diploma-ms and diploma-bs (.avif and .webp, for the wall) and …-big (2048 px across, for reading one up close).
 // They're drawn here once instead of in every visitor's browser, which would need five more typefaces and a good second for it.
 // They're laid out like Yousef's real diplomas: green calligraphy and blackletter, bilingual columns, graduation date, registrar and
 // president lines. The university's emblem, the real signatures, the verification QR and the ID line are deliberately not
 // reproduced: the seal is a generic gold foil rosette, the signatures and the QR are made up.
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { openChrome } from './chrome.mjs';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'assets/room');
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { encode, openChrome, root } from './chrome.mjs';
 const DIPS = [
   { id: 'ms', seed: 2025, en: 'Master of High Performance and Cloud Computing', ar: 'ماجستير في الحوسبة عالية الأداء والحوسبة السحابية', date: 'May 28, 2025' },
   { id: 'bs', seed: 2022, en: 'Bachelor of Science in Computer Science', ar: 'بكالوريوس علوم في علوم الحاسب الآلي', honEn: 'with Third Honors', honAr: 'مع مرتبة الشرف الثالثة', date: 'Jan. 5, 2022' },
@@ -98,11 +97,11 @@ const drawDip = (c, w, h, D, seed) => {
   c.setTransform(1, 0, 0, 1, 0, 0);
   noise(c, c.canvas.width, c.canvas.height, .025, c.canvas.width * c.canvas.height / 30, 1.2, r);
 };
-const save = (cv, q) => cv.toDataURL('image/webp', q).split(',')[1], res = {};
+const save = cv => cv.toDataURL('image/png').split(',')[1], res = {};
 for (const D of DIPS) {
-  const cv = document.createElement('canvas'); cv.width = big; cv.height = Math.round(big / 1600 * H); drawDip(cv.getContext('2d'), cv.width, cv.height, D, D.seed); res[D.id + '-big'] = save(cv, .82);
+  const cv = document.createElement('canvas'); cv.width = big; cv.height = Math.round(big / 1600 * H); drawDip(cv.getContext('2d'), cv.width, cv.height, D, D.seed); res[D.id + '-big'] = save(cv);
   let s = cv; while (s.width > small) { const n = document.createElement('canvas'), k = Math.max(small, s.width / 2); n.width = k; n.height = Math.round(k / 1600 * H); const g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n.width, n.height); s = n; }
-  res[D.id] = save(s, .8);
+  res[D.id] = save(s);
 }
 return res;
 }
@@ -110,5 +109,6 @@ return res;
 
 const b64 = f => fs.readFileSync(f).toString('base64'), browser = await openChrome(), page = await browser.newPage();
 const fonts = FONTS.map(([name, pkg, set, w]) => [name, String(w), b64(path.join(root, `node_modules/@fontsource/${pkg}/files/${pkg}-${set}-${w}-normal.woff2`))]);
-const res = await page.evaluate(`(${drawAll})(${[fonts, b64(path.join(root, 'assets-src/diploma-heading.webp')), DIPS, 420, 2048].map(v => JSON.stringify(v)).join(',')})`); await browser.close();
-for (const [id, data] of Object.entries(res)) { const f = path.join(out, `diploma-${id}.webp`); fs.writeFileSync(f, Buffer.from(data, 'base64')); console.log(path.relative(root, f), (fs.statSync(f).size / 1024).toFixed(0) + ' KB'); }
+const res = await page.evaluate(`(${drawAll})(${[fonts, b64(path.join(root, 'assets-src/diploma-heading.webp')), DIPS, 340, 2048].map(v => JSON.stringify(v)).join(',')})`); await browser.close();
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zya-diplomas-')); for (const [id, data] of Object.entries(res)) fs.writeFileSync(path.join(dir, `diploma-${id}.png`), Buffer.from(data, 'base64'));
+encode(dir, Object.keys(res).map(id => ['diploma-' + id])); fs.rmSync(dir, { recursive: true });

@@ -6,7 +6,7 @@ the headings, the keys and everything on the TV) and IBM Plex Sans with IBM Plex
 Font License. Latin keeps the letters of English and of western European names; Arabic keeps the Arabic language's own letters,
 without the extra ones of Persian or Urdu. A character that isn't in here falls back to the system's own font.
 """
-import pathlib
+import pathlib, shutil
 from fontTools import subset
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -29,3 +29,4 @@ for name, (file, chars) in FONTS.items():
     f = subset.load_font(str(src / file), o); s = subset.Subsetter(o); s.populate(unicodes=chars); s.subset(f)
     subset.save_font(f, str(out / f'{name}.woff2'), o)
     print(f'{name}.woff2  {(src / file).stat().st_size / 1024:.1f} KB → {(out / (name + ".woff2")).stat().st_size / 1024:.1f} KB')
+for name, package in {'handjet': '@fontsource-variable/handjet', 'plex': '@fontsource/ibm-plex-sans'}.items(): shutil.copyfile(src / package / 'LICENSE', out / f'{name}-LICENSE')  # (the licence travels with the fonts)

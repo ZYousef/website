@@ -21,7 +21,7 @@ const bldM = outM({
       base*=.85+.3*vLy*hot;
       vec3 Nn=normalize(vN), c=base*.42+mix(vec3(.62,.54,.46),vec3(.16,.20,.30),off)*dusk(Nn);
       // by day: sunlit plaster, white hotels, blue and gold glass; faces away from the sun pick up a little sky
-      float sd=max(dot(Nn,SUN),0.), lam=.26+.72*sd+.12*max(Nn.y,0.);
+      float sd=max(dot(Nn,SUN),0.), lam=.17+.92*sd+.10*max(Nn.y,0.);
       float hq=h(vec2(vS,11.)); // cream, off-white, pale grey or sand plaster, a little lighter or darker each
       vec3 plas=(hq<.3?vec3(1.,.82,.56):hq<.6?vec3(1.15,1.,.78):hq<.82?vec3(.95,.92,.86):vec3(.95,.72,.47))*(.9+.2*h(vec2(vS,7.)));
       plas=mix(plas,vec3(1.18,1.15,1.08),hot);
@@ -34,6 +34,8 @@ const bldM = outM({
         vec2 q=vec2(u/bw,v/fh);
         float fl=floor(q.y), fy=fract(q.y), bay=floor(q.x), fx=fract(q.x);
         float win=mix(step(.2,fx)*step(fx,.8)*step(.3,fy)*step(fy,.8), step(.05,fx)*step(fx,.95)*step(.1,fy)*step(fy,.93), off)*step(1.,fl);
+        float near=clamp(1.6-max(fwidth(q.x),fwidth(q.y))*14.,0.,1.)*(1.-off); // close by: a bar down the middle, a rail across, and a plaster surround
+        float bars=near*max(1.-smoothstep(.012,.03,abs(fx-.5)),1.-smoothstep(.012,.028,abs(fy-.62))), rim=near*step(.155,fx)*step(fx,.845)*step(.255,fy)*step(fy,.845)*(1.-win)*step(1.,fl);
         float unit=floor(bay/3.);
         float r=h(vec2(unit,fl)+vS*41.7), r2=h(vec2(bay,fl)+vS*13.3);
         float on=step(mix(.6,.5,hot),r)*step(.22,r2);
@@ -43,7 +45,8 @@ const bldM = outM({
         wc=mix(wc,mix(vec3(.9,.95,1.),vec3(1.,.8,.5),gold),off*.6);
         float inten=(.32+.85*h(vec2(bay*.7,fl*1.1)+vS))*mix(1.,.4,step(.72,r2))*(.72+.4*fy);
         vec3 dark=mix(vec3(.01,.011,.013),mix(vec3(.025,.035,.055),vec3(.09,.065,.028),gold)*(.6+.6*vLy),off);
-        vec3 detail=mix(c,mix(dark,wc*inten*1.35,on),win);
+        inten*=1.-near*.28*smoothstep(.3,.8,abs(fx-.5)*2.)*step(.5,h(vec2(bay,fl*1.7)+vS)); // (curtains)
+        vec3 detail=mix(c*(1.+.45*rim),mix(dark,wc*inten*1.35,on)*(1.-.8*bars),win);
         detail+=res*vec3(.05,.042,.034)*(1.-smoothstep(0.,.09,fy))*(.5+.5*h(vec2(fl,vS)));
         detail+=off*vec3(.03,.035,.045)*step(.94,fx);
         float fw=max(fwidth(q.x),fwidth(q.y)); float aa=clamp(1.7-fw*2.4,0.,1.);
@@ -56,7 +59,7 @@ const bldM = outM({
         c+=step(.993,vLy)*step(60.,vH)*step(.62,vS)*mix(vec3(.85,.93,1.),vec3(1.,.72,.42),step(.8,vS))*1.1*(off+hot)*(1.-day);
         if(day>0.){
           vec3 wg=mix(vec3(.035,.042,.05)+vec3(.03,.045,.07)*fy,gls*(.8+.5*fy)+vec3(.1,.14,.2)*smoothstep(.5,1.,fy)*(.4+.6*h(vec2(bay,fl)+vS)),off);
-          vec3 ddet=mix(dwall,wg,win)*(1.-.3*res*(1.-smoothstep(0.,.09,fy)));
+          vec3 ddet=mix(dwall*(1.+.16*rim),mix(wg,dwall*.62,bars),win)*(1.-.3*res*(1.-smoothstep(0.,.09,fy)));
           dc=mix(mix(dwall,wg,fill*.6),ddet,aa); dc=mix(dc,vec3(.09,.075,.06),shop*.6);
         }
       }

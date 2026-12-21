@@ -4,7 +4,7 @@
 /* ───────────────────────── the still picture ───────────────────────── */
 // A visitor sees the room at once: a picture of it, drawn from the real scene by tools/stills.mjs (day and night, wide and tall,
 // English and Arabic; index.html's first script picks one and asks for it before anything else). It's a working page, not a loading
-// screen: everything on the desk can be clicked (HOTSPOTS, 04a: where each object is in the picture), and picking something
+// screen: everything on the desk can be clicked (HOTSPOTS, 03a: where each object is in the picture), and picking something
 // leans the picture towards it. The 3D room is fetched meanwhile and fades in over it once it can move (roomUp).
 // Where 3D wouldn't run well (no WebGL2, no graphics chip, data saver on) the picture is what stays, with a button to load it anyway.
 const stage = $('#stage'), still = $('#still'), tag = $('#tag');
@@ -62,11 +62,17 @@ function gpuStart() { // the canvas and its context, made while the code is stil
 
 /* ───────────────────────── fetching the room ───────────────────────── */
 const ROOM_JS = ['vendor/three-room.min.js', 'base.js', 'desk.js', 'live.js']; // index.html's first script has asked for these already
+const ROOM_PICS = ['walnut', 'lime', 'light', 'diploma-ms', 'diploma-bs'], WARM = {}; // what the code will want as soon as it's here (itex in 10, readBake in 35): asked for ahead of it, once the still picture has arrived
+const roomPic = n => asset(`room/${n}.${WARM.avif ? 'avif' : 'webp'}`); // (every picture for the room comes as both; AVIF is half the size)
+function warmUp() {
+  if (WARM.light) return; WARM.avif = /\.avif/.test(still.querySelector('img')?.currentSrc); WARM.light = fetch(asset('room/light.bin')).catch(() => null);
+  WARM.pics = [...ROOM_PICS, `view-${DAY.t ? 'day' : 'night'}`].map(n => { const im = new Image(); im.src = roomPic(n); return im; });
+}
 const loadJS = name => new Promise((ok, no) => { const s = document.createElement('script'); s.src = asset(name); s.async = false; s.onload = () => ok(); s.onerror = () => { s.remove(); no(new Error(name)); }; document.head.append(s); }); // (in order)
 const roomAt = k => $('#load').style.setProperty('--at', k); // the line along the top of the bar, 0 to 1
 async function loadRoom(tries = 2) {
   if (!gpuStart()) return roomStill();
-  setRoom('loading'); let n = 0; roomAt(.06);
+  setRoom('loading'); let n = 0; roomAt(.06); const im = still.querySelector('img'); if (im && !im.complete) { im.addEventListener('load', warmUp); im.addEventListener('error', warmUp); setTimeout(warmUp, 1500); } else warmUp();
   try { await Promise.all(ROOM_JS.map(f => loadJS(f).then(() => roomAt(.06 + .12 * ++n)))); }
   catch (e) { GPU.canvas.remove(); if (tries && !window.THREE) setTimeout(loadRoom, 4000, tries - 1); else roomFailed(e.message); } // (a lost connection: try again in a moment)
 }

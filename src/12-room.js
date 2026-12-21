@@ -4,8 +4,8 @@
 /* ───────────────────────── room ───────────────────────── */
 // The desk top, the wall round the window and the sill are big and flat, so their light comes as pictures (light.webp, a tile per
 // light) rather than from their corners, together with a picture of the surface: walnut or limewash, mapped by position.
-const woodT = itex('room/walnut.webp', { rep: [1, 1] }), limeT = itex('room/lime.webp', { rep: [1, 1] });
-const lightT = itex('room/light.webp', { srgb: false });
+const woodT = itex('room/walnut', { rep: [1, 1] }), limeT = itex('room/lime', { rep: [1, 1] });
+const lightT = itex('room/light', { srgb: false });
 const LIGHT_TILES = [0, 1, 2].map(() => [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0))); // where in it each surface (wall, sill, desk) finds each light (from light.bin, 35); empty: the corners' own light
 const FLAT = `
 uniform sampler2D tex,lm; uniform vec4 uT[4]; uniform vec4 uAt; uniform vec3 uTint; varying vec3 vP,vN; varying vec4 vC,vL; varying vec2 vS,vUv;
@@ -45,7 +45,7 @@ part(() => {
   const g = group('frame', OBJ.room), sea = stdM(SEA, .42), dark = stdM('#184e4b', .45), fz = WZ - .07, ft = .05;
   const bar = (w, h, d, x, y, z = fz, m = sea) => add(RB(w, h, d, .005, 1, .05), m, g, x, y, z);
   bar(2 * WX, ft, .075, 0, WB + ft / 2); bar(2 * WX, ft, .075, 0, WT - ft / 2); bar(ft, WT - WB, .075, -WX + ft / 2, (WB + WT) / 2); bar(ft, WT - WB, .075, WX - ft / 2, (WB + WT) / 2);
-  bar(.052, 1.78 - WB, .066, 0, (WB + 1.78) / 2); bar(2 * WX - .06, .05, .07, 0, 1.78);
+  bar(.074, 1.78 - WB, .066, 0, (WB + 1.78) / 2); bar(2 * WX - .06, .05, .07, 0, 1.78);
   [-1, 1].forEach(s => { const c = s * WX / 2; bar(.022, 1.78 - WB - .06, .04, s * .045, (WB + 1.78) / 2, fz + .004, dark); bar(.022, 1.78 - WB - .06, .04, s * (WX - .06), (WB + 1.78) / 2, fz + .004, dark); bar(WX - .1, .02, .036, c, WB + .062, fz + .004, dark); bar(WX - .1, .02, .036, c, 1.744, fz + .004, dark); bar(WX - .1, .016, .03, c, 1.35, fz + .002, dark); });
   [-1, 1].forEach(s => { add(RB(.012, .06, .012, .004), stdM('#c79a4a', .3, 1), g, s * .012 + s * .004, 1.33, fz + .042); add(RB(.012, .012, .03, .004), stdM('#c79a4a', .3, 1), g, s * .016, 1.33, fz + .045); }); // the casements' brass handles
   // the lattice: turned spindles on a grid, drawn in the shader so it stays crisp from across the room and up close
@@ -76,15 +76,15 @@ part(() => {
   for (let i = 0; i < 9; i++) add(new THREE.TorusGeometry(.017, .0028, 6, 16), stdM('#b98a3e', .32, 1), g, .80 + i * .062, 2.122, WZ + .08, 0, Math.PI / 2, 0);
 });
 part(() => {
-  // The view: until the live city has been built (40 to 45) and on devices that do without it, a picture of it (room/view-night.webp and
-  // view-day.webp, drawn by tools/stills.mjs) hangs behind the window. It's looked up by direction, so it stays put like the far thing it is.
+  // The view: until the live city has been built (40 to 45) and on devices that do without it, a picture of it (room/view-night and
+  // view-day, drawn by tools/stills.mjs) hangs behind the window. It's looked up by direction, so it stays put like the far thing it is.
   const u = { ...U, a: { value: 1 }, pn: { value: null }, pd: { value: null }, got: { value: new THREE.Vector2(0, 0) } };
   const o = new THREE.Mesh(new THREE.PlaneGeometry(130, 110), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `uniform sampler2D pn,pd; uniform vec2 got,uRes; uniform float a,uDay; varying vec3 vP; void main(){ vec3 d=vP-cameraPosition; vec2 t=(d.xy/-d.z-vec2(${VIEW_AT.slice(0, 2)}))/vec2(${VIEW_AT.slice(2)});
       vec3 n=mix(vec3(.62,.36,.30),vec3(.10,.13,.31),smoothstep(.3,1.,t.y)), k=mix(vec3(.80,.86,.88),vec3(.42,.63,.90),smoothstep(.3,1.,t.y)); vec2 q=gl_FragCoord.xy/uRes-.5;
       if(got.x>0.) n=mix(n,texture2D(pn,t).rgb,got.x); if(got.y>0.) k=mix(k,texture2D(pd,t).rgb,got.y); gl_FragColor=vec4(mix(n,k,uDay)*(1.-dot(q,q)*.42),a); }` }));
   o.position.set(0, 2, -60); o.renderOrder = 30; o.frustumCulled = false; o.userData.nopick = true; scene.add(o); OBJ.pano = o;
-  const load = (day, first) => { const k = day ? 'pd' : 'pn'; if (u[k].value || !o.visible) return; u[k].value = itex(`room/view-${day ? 'day' : 'night'}.webp`, { srgb: false, later: !first, then: () => { u.got.value[day ? 'y' : 'x'] = 1; } }); };
+  const load = (day, first) => { const k = day ? 'pd' : 'pn'; if (u[k].value || !o.visible) return; u[k].value = itex(`room/view-${day ? 'day' : 'night'}`, { srgb: false, later: !first, then: () => { u.got.value[day ? 'y' : 'x'] = 1; } }); };
   OBJ.panoFor = load; load(DAY.t, true);
 });
 part(() => { // the desk

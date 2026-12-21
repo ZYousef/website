@@ -13,7 +13,6 @@ part(() => { // trophies on the sill
   cup(0, stdM('#e2ae3c', .24, 1), 1.15, L('LOCKHEED MARTIN', '1ST · 2021')); cup(.14, stdM('#b4693a', .3, 1), .9, L('NTIS ALGORITHMS', '3RD · 2024'));
   pickable('trophies', 'awards');
 });
-let weatherU = null;
 part(() => { // weather station (GenAI weather app)
   const w = group('weather'); w.position.set(.62, D, -.27); w.rotation.y = -.25;
   add(RB(.14, .1, .05, .012, 3), stdM('#ded4bf', .42), w, 0, .055, 0, -.18); add(RB(.1, .012, .07, .005), stdM('#c9bea6', .5), w, 0, .006, .005);

@@ -36,7 +36,7 @@ const JOBS = [
 // scripts (the "Cassette scripts" doc), so the CRT can show them while the voice plays, or type them when there's no recording.
 // sync = [seconds into the recording where the story starts after the spoken chapter title, seconds where the last word ends];
 // measured on the recordings in audio/ (23 Nov). Re-measure if a chapter is re-recorded, then run tools/tape_marks.py.
-// Where the two recordings of a chapter line up, for switching language mid-tape, is in 01c-tape-marks.js (tools/tape_marks.py).
+// Where the two recordings of a chapter line up, for switching language mid-tape, is in 33a-tape-marks.js (tools/tape_marks.py).
 // ar = the same chapter in Arabic, in Yousef's words (the Arabic tab of the scripts doc, without the cues): its title, the role
 // and dates line, what the screen types, and its own sync, measured the same way on Yousef's Arabic recordings in audio/ar/
 // (24 Nov; the spoken title is "الفصل الأول · صيف الخرايط" and so on).

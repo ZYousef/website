@@ -57,10 +57,11 @@ function texOf(img, { srgb = true, rep = null } = {}) {
   if (img) t.needsUpdate = true; return t;
 }
 function ctex(w, h, draw, o) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return texOf(c, o); }
-// a picture file from assets/ (its URL comes from asset(), 00): the texture is there at once and fills in when the file arrives
+// a picture file from assets/ (its URL comes from asset(), 00; for one in room/, without the .avif or .webp): the texture is there
+// at once and fills in when the file arrives
 const LOADS = []; // what the first view needs before it can be shown (35 waits for these)
 function itex(name, o = {}) {
-  const t = texOf(null, o), im = new Image(); im.decoding = 'async'; im.src = asset(name);
+  const t = texOf(null, o), im = new Image(); im.decoding = 'async'; im.src = name.startsWith('room/') ? (warmUp(), roomPic(name.slice(5))) : asset(name);
   const p = im.decode().then(() => { t.image = im; t.needsUpdate = true; o.then?.(im); }).catch(() => { }); if (!o.later) LOADS.push(p);
   return t;
 }

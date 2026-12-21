@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The two surfaces that cover most of the room: python3 tools/textures.py   (needs numpy, scipy and Pillow)
 
-assets/room/walnut.webp  the desk top and the sill: one long board, grain along x (2.4 m across the picture)
-assets/room/lime.webp    limewash for the walls: soft clouds and brush marks around mid grey, repeats without a seam
+assets/room/walnut.avif and .webp  the desk top and the sill: one long board, grain along x (2.4 m across the picture)
+assets/room/lime.avif and .webp    limewash for the walls: soft clouds and brush marks around mid grey, repeats without a seam
 
 They're drawn once here instead of in the visitor's browser, where making them took longer than downloading them.
 """
@@ -10,6 +10,7 @@ import pathlib
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+from encode import write
 
 out = pathlib.Path(__file__).resolve().parent.parent / 'assets' / 'room'
 rng = np.random.default_rng(7)
@@ -48,9 +49,8 @@ def lime(n=512):
     brush = noise(n, n, 2.2, 26, True) * .22 + noise(n, n, 26, 2.2, True) * .22  # crossed brush strokes
     grit = noise(n, n, .8, .8, True) * .12
     a = .5 + (cloud + brush + grit) * .23
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'L').convert('RGB')
+    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'L')
 
 
 out.mkdir(parents=True, exist_ok=True)
-for name, im, q in (('walnut', walnut(), 58), ('lime', lime(), 50)):
-    f = out / f'{name}.webp'; im.save(f, 'WEBP', quality=q, method=6); print(f.relative_to(out.parent.parent), im.size, f'{f.stat().st_size / 1024:.0f} KB')
+for name, im in (('walnut', walnut()), ('lime', lime())): print(write(im, out, name))

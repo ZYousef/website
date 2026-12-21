@@ -30,7 +30,7 @@ function skyline(g, y, W) { // Jeddah in teletext blocks: the towers, the tall o
 }
 function pageHead(g, W, code) { // the top line of a teletext page: number, service, date and clock
   const d = new Date(), z = { timeZone: 'Asia/Riyadh' }, day = d.toLocaleDateString('en-GB', { ...z, weekday: 'short', day: '2-digit', month: 'short' }).replace(',', ''), t = d.toLocaleTimeString('en-GB', { ...z, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  txt(g, code, 60, 88, HJ(54, 500), TT.white); txt(g, 'ZYATEXT', 60 + g.measureText(code).width + 34, 88, HJ(54, 700), TT.yellow); txt(g, `${day}  ${t}`, W - 60, 88, HJ(54, 500), TT.white, { align: 'right' });
+  txt(g, code, 60, 88, HJ(54, 500), TT.white); txt(g, 'ZYATEXT', 60 + g.measureText(code).width + 34, 88, HJ(54, 700), TT.yellow); if (!window.NOCLOCK) txt(g, `${day}  ${t}`, W - 60, 88, HJ(54, 500), TT.white, { align: 'right' }); // (the still pictures show no time: tools/stills.mjs)
 }
 function fastext(g, W, y = 724) { // the four coloured keys along the bottom, as on the page's own bar
   const n = ['about', 'work', 'projects', 'contact'].map(k => tr('nav.' + k)), ar = inAr(), w = (W - 120) / 4;
@@ -122,7 +122,7 @@ part(() => {
         if(shut<.97&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){
           float wob=sin(u.y*30.+uTime*3.)*.0005; vec2 o=vec2(.0011,0.); c=vec3(texture2D(map,u+o+vec2(wob,0.)).r,texture2D(map,u+vec2(wob,0.)).g,texture2D(map,u-o+vec2(wob,0.)).b);
           c+=(textureLod(map,u,3.5).rgb*.30+textureLod(map,u,5.5).rgb*.30); float px=fwidth(u.y)*230.; c*=1.-.22*(1.-smoothstep(.25,.7,px))*(.5+.5*sin(u.y*230.*6.28318)); // the glow round bright letters, and the scan lines (once you're close enough to see them)
-          c*=.95+.05*smoothstep(0.,.02,abs(fract(u.y-uTime*.07)-.5)); float n=hash1(floor(u*vec2(320.,240.))+fract(uTime*13.)*97.); c=mix(c,vec3(n*.8),noiseAmt)+(n-.5)*.012;
+          c*=.95+.05*smoothstep(0.,.02,abs(fract(u.y-uTime*.07)-.5)); float n=hash1(floor(u*vec2(320.,240.))+fract(uTime*13.)*97.); c=mix(c,vec3(n*.8),noiseAmt)+(n-.5)*.004;
           c=mix(c,vec3(.7+.3*c.g),smoothstep(.05,.5,shut))*(1.+smoothstep(.1,.6,shut)*2.5)*uCrt; }
         c*=edge*mix(.62,1.,smoothstep(0.,.10,min(e.x,e.y))); vec3 R=reflect(-V,N); float f=.03+.5*pow(1.-max(0.,dot(N,V)),5.);
         gl_FragColor=show(c*mix(2.9,3.6,uDay)+vec3(.012,.013,.017)+mirror(vP,R,.16)*f*edge,1.); }` }));

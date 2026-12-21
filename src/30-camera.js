@@ -8,7 +8,7 @@ const aspect = () => SZ.w / SZ.h, portrait = () => aspect() < .9, rad = THREE.Ma
 // same way: past that aspect it keeps the width and loses top and bottom, below it keeps the height. Change these and run the tool.
 const HOME = {
   wide: { pos: [.10, 1.235, 1.36], tgt: [.0, 1.075, -.4], fov: 53, a: 1.4 },
-  tall: { pos: [.06, 1.27, 1.42], tgt: [.0, 1.10, -.4], fov: 58, a: .5 },
+  tall: { pos: [.05, 1.27, 1.40], tgt: [.0, 1.135, -.4], fov: 54, a: .5 },
 };
 const baseFov = () => { const a = aspect(); return a < .9 ? 60 : a < 1.3 ? 50 : 44; };
 const cam = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 44, zoom: 1, from: null, to: null, t: 1, dur: 1.1 };
@@ -38,7 +38,7 @@ const VIEWS = {
   satellite: { dir: [0, 1.5, .55], local: true, fill: .84 },
   iot: { dir: [0, 1, .85], local: true, fill: .62 },
   trophies: { dir: [0, .35, 1], fill: .6 },
-  medal: { dir: [-.55, .05, 1], fill: .5 },
+  medal: { dir: [.05, -.06, 1], fill: .44 },
   degrees: { dir: [.15, .02, 1], fill: .9 },
   cards: { dir: [0, .3, 1], local: true, fill: .5 },
   folder: { dir: [0, 1.5, .5], local: true, fill: .76 },
@@ -86,14 +86,22 @@ function fitView(pts, dir, fill, fov) {
   place();
   return { pos: pos.clone(), tgt: tgt.clone(), fov };
 }
+const DESKTOP = [-1.12, 1.12].flatMap(x => [D, 1.78].flatMap(y => [-.5, .34].map(z => new THREE.Vector3(x, y, z)))); // everything on the desk, for the Projects view
 function focusView(name) {
   if (name === 'window') return windowView();
   const names = [].concat(name);
-  if (name === 'overview' || names.some(n => !OBJ[n])) return homeView();
+  if (names.some(n => !OBJ[n])) return homeView(); if (name === 'overview') return portrait() ? homeView() : fitView(DESKTOP, new THREE.Vector3(0, .2, 1).normalize(), 1.06, 48); // (the whole desk, beside the panel)
   const V = VIEWS[names.join('+')] || { dir: [0, .5, 1], fill: .7 }, dir = new THREE.Vector3(...V.dir).normalize();
   if (V.local) dir.applyAxisAngle(UP, OBJ[names[0]].rotation.y); else if (V.yaw) dir.applyAxisAngle(UP, V.yaw);
   return fitView(cornersOf(names), dir, V.fill, baseFov());
 }
+// In a dark corner the eye opens up: how much brighter to draw a close-up of these, from the light they get (dress, 11)
+function eyeFor(name) {
+  const names = [].concat(name || []); if (!names.length || names.some(n => !OBJ[n] || n === 'crt' || n === 'overview' || n === 'window')) return [1, 1];
+  let n = 0, l = 0, w = 0; for (const k of names) OBJ[k].traverse(o => { const q = o.userData.lit; if (q) { n += q[0]; l += q[1]; w += q[2]; } }); if (!n) return [1, 1];
+  const at = e => THREE.MathUtils.clamp((.5 / e) ** .6, .85, 2.3); return [at(l / n * 1.6 + w / n * .8 + .06), Math.min(1.35, at(w / n * 2.2 + .34))]; // by night, by day
+}
+const EYE = { t: [1, 1] };
 function flyTo(v, dur = 1.1) { cam.from = { pos: cam.pos.clone(), tgt: cam.tgt.clone(), fov: cam.fov }; cam.to = { fov: baseFov(), ...v }; cam.t = 0; cam.dur = reduced ? .01 : dur; }
 
 // Zooming into a close-up (the diplomas: items with zoom: true). The framed view is ZM.base; ZM.z shrinks the field of view

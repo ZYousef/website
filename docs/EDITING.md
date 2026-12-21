@@ -2,6 +2,13 @@
 
 Work with `python3 dev.py` running and the site open at http://localhost:8000. Save a file in `src/`, refresh, look. When it's right, run `npm run check` (build + smoke test), then commit and deploy.
 
+**If you changed how the room looks** (moved an object, a colour, a label, a new thing on the desk), also run, in this order:
+```bash
+npm run bake      # the light in the room, worked out again (needs Blender; about 6 minutes, `-- quick` for a rough one in under a minute)
+npm run stills    # the pictures of the room that visitors see while it loads (about a minute and a half)
+```
+Without the first, what moved is lit flatly. Without the second, visitors see the old room for a moment before the new one fades in. Words in the panels need neither.
+
 Most text lives in `src/01-content.js`. The 3D panels and the text version are both generated from it, so you change things once. The site is also in Arabic: the same content in Arabic is in `src/01a-arabic.js`, and the interface's words (buttons, hints, labels) in both languages are in `src/01b-interface.js`. When you change a line in English, change its Arabic too (see 13).
 
 ---
@@ -15,12 +22,12 @@ Most text lives in `src/01-content.js`. The 3D panels and the text version are b
 A few objects draw their own text, and need changing there too:
 - **The business cards** (name, role, email, GitHub): search `src/21-desk-objects.js` for `business cards`.
 - **The résumé page** under the lamp is the real PDF (see below); the stand-in drawn in `resume folder` (`src/21-desk-objects.js`) only shows until the pictures load.
-- **The CRT's home screen** title: `drawScreen()` in `src/20-crt-tapes.js`.
+- **The CRT's home screen**: `drawScreen()` in `src/20-crt-tapes.js`. It's in the still pictures too, so run `npm run stills` after changing it.
 
-**The résumé** is `public/resume.pdf` (served at zya.sa/resume.pdf). Replace the file and run `python3 build.py`: it redraws the two pages that lie on the desk folder and fill the viewer (`public/resume-1.webp`, `resume-2.webp`; needs `pdftoppm` from poppler and Pillow, otherwise the old pictures stay and it says so). Commit the PDF and the two pictures together. The pages stay in English whatever language the site is in.
-- **Its download name** is `SITE.resumeFile` (`Yousef-Alzahrani-Resume.pdf`); the copy with notes adds `-with-notes`. The no-script page spells it out in `index.html`, so change it there too.
+**The résumé** is `public/resume.pdf` (served at zya.sa/resume.pdf). Replace the file and run `python3 build.py`: it redraws the two pages that lie on the desk folder and fill the viewer (`assets/cv/page-1.webp`, `page-2.webp`; needs `pdftoppm` from poppler and Pillow, otherwise the old pictures stay and it says so). Commit the PDF and the two pictures together. The pages stay in English whatever language the site is in.
+- **Its download name** is `SITE.resumeFile` (`Yousef-Alzahrani-Resume.pdf`); the copy with notes adds `-with-notes`.
 - **On the desk**, the page number printed at the bottom right of the top page ("1/2") turns the page: `resumeCorner()` in `src/34-picking.js` (the hotspot is the bottom-right corner in the page's UV coordinates). Anywhere else on the page zooms.
-- **The viewer** (`src/02-viewer.js`, opened by any button with `data-cv`, or zya.sa/#cv): highlight colours `CV_HL`, the free marker's width `CV_W`, note size `CV_NOTE`. The highlighter follows the lines of text in `public/resume-words.json`, which `build.py` makes from the PDF with `pdftotext` whenever `resume.pdf` changes (with the page pictures). If the résumé grows past two pages, add its pictures to `CV_PAGES` (and to `resume_pages()` in `build.py`).
+- **The viewer** (`src/50-viewer.js` and `src/viewer.css`, opened by any button with `data-cv`, or zya.sa/#cv): highlight colours `CV_HL`, the free marker's width `CV_W`, note size `CV_NOTE`. The highlighter follows the lines of text in `assets/cv/words.json`, which `build.py` makes from the PDF with `pdftotext` whenever `resume.pdf` changes (with the page pictures). If the résumé grows past two pages, add its pictures to `CV_PAGES` (and to `resume_pages()` in `build.py`).
 
 ## 2. Skills, awards, education
 
@@ -37,7 +44,7 @@ A few objects draw their own text, and need changing there too:
 
 **Adding a fifth job (a fifth tape)** takes a few more places:
 1. Add it to `JOBS`, newest first.
-2. `src/20-crt-tapes.js`, the `tapes` block: add a colour pair to `cols` and a short label to `['LEAD', 'SENIOR', 'SWE', 'INTERN']`. The stack height comes from the number of jobs.
+2. `src/20-crt-tapes.js`, the `tapes` block: add a colour to `cols` and a short label to `['LEAD', 'SENIOR', 'SWE', 'INTERN']`. The stack height comes from the number of jobs.
 3. Add a chapter for it to `STORY` (see 4). Every tape is a chapter.
 4. `src/01-content.js` → `ITEMS`: add `'job-4': { … }` next to the others, and put `'job-4'` in `ORDER`.
 5. Record `audio/chapter-5.mp3` for it, or leave it out: without a recording the screen types the chapter at reading speed.
@@ -65,11 +72,11 @@ It puts 1.9 seconds of silence in front (the tape's leader, while the screen say
 ```bash
 python3 tools/tape_marks.py
 ```
-It rewrites `src/01c-tape-marks.js`: for each chapter and language, `marks` (the story's start, where each paragraph starts and the last word, found at pauses in both recordings where the text puts the paragraphs) and `phrases` (where the voice starts again after each pause). That's what lets the switch carry on from the same place in the other voice. It prints each paragraph's length in both languages with their ratio; ratios near the others (about 0.9–1.15) mean the match is right. If one is far off, check that both texts have the same paragraphs.
+It rewrites `src/33a-tape-marks.js`: for each chapter and language, `marks` (the story's start, where each paragraph starts and the last word, found at pauses in both recordings where the text puts the paragraphs) and `phrases` (where the voice starts again after each pause). That's what lets the switch carry on from the same place in the other voice. It prints each paragraph's length in both languages with their ratio; ratios near the others (about 0.9–1.15) mean the match is right. If one is far off, check that both texts have the same paragraphs.
 
 **In Arabic.** Each chapter also has an `ar` part, `{ title, sub, sync, text }`: the title, the role and dates line, its own sync, and what the screen types, in Yousef's words (the Arabic tab of the scripts doc, without the cues; years and the riyals as digits on screen, as in English). Its recordings, in Yousef's voice, are the same names in `audio/ar/` (`audio/ar/chapter-1.mp3` …), mastered the same way; `build.py` copies those too.
-- **Which language plays:** the site's language (see 13), unless the visitor picks the other one for the tapes alone with their switch ("EN · عربي" top right of the TV's tape menu, "بالعربي" / "In English" on the tape panels). Mid-tape, playing or paused, switching carries on from the same place in the other voice, from the start of the phrase you were in (`src/01c-tape-marks.js`, above); going back to the voice you left continues where it stopped. Before a tape has started, it starts in the other language.
-- **On screen** the Arabic is set right to left from the right edge, in IBM Plex Sans Arabic (VT323 has no Arabic letters). The deck's own labels (PLAY, CHAPTER n/4, the timecode) stay as they are.
+- **Which language plays:** the site's language (see 13), unless the visitor picks the other one for the tapes alone with their switch ("EN · عربي" top right of the TV's tape menu, "بالعربي" / "In English" on the tape panels). Mid-tape, playing or paused, switching carries on from the same place in the other voice, from the start of the phrase you were in (`src/33a-tape-marks.js`, above); going back to the voice you left continues where it stopped. Before a tape has started, it starts in the other language.
+- **On screen** the Arabic is set right to left from the right edge, in Handjet's Arabic letters. The deck's own labels (PLAY, CHAPTER n/4, the timecode) stay as they are.
 
 How the deck behaves is described in `docs/ARCHITECTURE.md` under "The tape deck": it plays on insert, keeps going while you look around, and stops with the power button or the slot. The TV's tape menu lists the chapters from `STORY` and `JOBS` by itself; its layout is the `'menu'` branch of `drawScreen()` in `src/20-crt-tapes.js`.
 
@@ -97,44 +104,44 @@ sardi: { ch: '08', title: 'Sardi', ar: 'سردي', sub: 'BOOKS, NARRATED IN ARAB
 ## 6. A new object on the desk
 
 1. **Content:** add `ITEMS.myproject = { ch: '19', title: …, obj: 'myproject', … }` to `src/01-content.js`, and add `'myproject'` to `PROJECTS` and `ORDER`.
-2. **The object:** add a block to a desk file, or a new file such as `src/25-myproject.js`. Number it after `03` and before `30`.
+2. **The object:** add a block to a desk file, or a new file such as `src/25-myproject.js` (its name must start with a 2).
    ```js
-   { // my project: a short note on what the object is
+   part(() => { // my project: a short note on what the object is
      const g = group('myproject'); g.position.set(-.5, D, .1); g.rotation.y = .2; // D = desk height
-     add(new THREE.BoxGeometry(.12, .06, .08), stdM(0x2f6fb0, .5), g, 0, .03, 0);    // (geometry, material, parent, x, y, z)
+     add(RB(.12, .06, .08), stdM('#2f6fb0', .5), g, 0, .03, 0);                    // (shape, surface, parent, x, y, z)
      pickable('myproject', 'myproject');                                             // clickable → ITEMS.myproject
-   }
+   });
    ```
-   The desk top spans x −1.2 to 1.2 and z −0.55 (by the window) to 0.4 (your edge), at height `D` = 0.75. Look at the neighbouring blocks for materials (`stdM(colour, roughness, metalness)`) and canvas labels (`labelTex`).
-3. **Framing:** the close-up is fitted automatically. To change the angle or size, add `myproject: { dir: [0, .6, 1], fill: .6 }` to `VIEWS` in `src/30-post-camera.js`:
+   The desk top spans x −1.2 to 1.2 and z −0.55 (by the window) to 0.4 (your edge), at height `D` = 0.75. `RB` is a box with softened edges and `BX` a plain one; three.js shapes such as `new THREE.CylinderGeometry(…)` work too. `stdM(colour, roughness, metalness, { map })` is a surface. Look at the neighbouring blocks for labels (`labelTex`), and wrap a part that moves by itself in `live()`.
+3. **Framing:** the close-up is fitted automatically. To change the angle or size, add `myproject: { dir: [0, .6, 1], fill: .6 }` to `VIEWS` in `src/30-camera.js`:
    - `dir`: where the camera sits relative to the object;
    - `fill`: how much of the free screen it takes;
    - `local: true`: turns `dir` with the object.
-4. Check it in both light and dark, on a phone-sized window, and with `npm run check`.
+4. `npm run bake`, then `npm run stills` (see the top): its light and shadow, and its place in the opening picture.
+5. Check it in both light and dark, on a phone-sized window, and with `npm run check`.
 
 ## 7. The diplomas
 
-`src/23-diplomas.js` → `DIPS`: degree names in English and Arabic, honours and graduation dates. `drawDip()` lays out the page.
+They're pictures, drawn once by `tools/diplomas.mjs` (`DIPS` there: degree names in English and Arabic, honours and graduation dates; `node tools/diplomas.mjs` draws them again into `assets/room/`, a small one for the room and a big one for reading up close). `src/23-diplomas.js` frames them and hangs them on the wall.
 
-- **The Arabic university name** is a picture lifted from the photo of the real diploma (`assets/diploma.js`). To redo it from a better photo:
-  1. Run `python3 tools/extract_heading.py photo.jpg head.png`. Adjust the crop box inside the script if the framing differs.
-  2. Re-encode `head.png` into `assets/diploma.js`. That file explains the format: a data URI holding the ink as an alpha mask.
-- **The other faces:** Gulzar for the flowing lines, Noto Naskh Arabic for names and degrees, UnifrakturMaguntia for the English.
+- **The Arabic university name** is lifted from the photo of the real diploma (`assets-src/diploma-heading.webp`, the ink as transparency). To redo it from a better photo, run `python3 tools/extract_heading.py photo.jpg head.png`, adjust the crop box inside the script if the framing differs, and save the result as that file.
+- **The other faces:** Gulzar for the flowing lines, Noto Naskh Arabic for names and degrees, UnifrakturMaguntia for the English. They're only used by the tool; visitors never download them.
 - **Never reproduce** the emblem, the signatures, the verification QR or the ID line. Keep them generic, as they are now.
-- **Close-ups:** each diploma is also its own item (`degree-ms`, `degree-bs` in `ITEMS`, `src/01-content.js`), with `edu` pointing at its `EDU` entry, `zoom: true` and `parent: 'education'` (where Esc goes first). The zoom itself is `ZM` in `src/30-post-camera.js`: `ZM.tap` is how far a tap zooms (set so the small print reads at about 19 px), `ZM.min` the closest. Any other object can be made zoomable the same way (`zoom: true` plus a `VIEWS` entry).
+- **Close-ups:** each diploma is also its own item (`degree-ms`, `degree-bs` in `ITEMS`, `src/01-content.js`), with `edu` pointing at its `EDU` entry, `zoom: true` and `parent: 'education'` (where Esc goes first). The zoom itself is `ZM` in `src/30-camera.js`: `ZM.tap` is how far a tap zooms (set so the small print reads at about 19 px), `ZM.min` the closest. Any other object can be made zoomable the same way (`zoom: true` plus a `VIEWS` entry).
 
 ## 8. Day and night
 
-- **Colours outside:** each outside shader mixes in its daytime look with `day` (0 = night, 1 = day). Search for `if(day>0.)` in `src/10-sky-land-sea.js` and `src/11-buildings.js`.
-- **New outside objects:** register how they change by day, or they stay night-coloured. In `src/03-renderer.js`:
+- **Light in the room:** the colour and strength of each light, by night and by day, are the lines marked `// the lamp`, `// the window`, `// the sun` and `// whatever is left in the room` in `lit()`, `src/11-materials.js`. Changing them needs no bake (that only holds where light reaches), but it does need `npm run stills`.
+- **Colours outside:** each outside shader mixes in its daytime look with `day` (0 = night, 1 = day), in `src/40-sky-land-sea.js` and `src/41-buildings.js`.
+- **New outside objects:** register how they change by day, or they stay night-coloured (`src/10-renderer.js`):
   - `dayCol(material.color, 0xdaytimeColour)` blends a colour.
-  - `dayNum(object, 'property', dayValue)` blends a number, for example a light's intensity or a material's opacity.
-- **The interface:** the CSS variables in `index.html`. `:root` holds the night colours, `body.day` the day ones.
-- **Default:** it follows the visitor's system setting. The ☾/☀ button overrides it for the visit.
+  - `dayNum(object, 'property', dayValue)` blends a number, for example a material's opacity.
+- **The page:** the CSS variables at the top of `src/site.css`. `:root` holds the night colours, `html.day` the day ones.
+- **Default:** it follows the visitor's system setting. The day/night button overrides it for the visit.
 
 ## 8b. The skyline
 
-- **Jeddah Tower** is drawn as it stands now. `JT_FLOORS` (top of its block in `src/12-landmarks-lights.js`) is its height in storeys; raise it as the tower climbs. The glass cladding follows at about a third of the height, and the cranes, formwork and lights move with it.
+- **Jeddah Tower** is drawn as it stands now. `JT_FLOORS` (top of its block in `src/42-landmarks-lights.js`) is its height in storeys; raise it as the tower climbs. The glass cladding follows at about a third of the height, and the cranes, formwork and lights move with it.
 - **Other landmarks** are in the same file, each a `landmark(x, z, rotation, build)` call. The HQ Business Park (in front, on the Corniche) and Burj Assila (just behind it, on its left) have their own facade shaders in their blocks; `facadeM()` is Jeddah Tower's; `towerMat()` is the general one.
 - **Fine facade detail** (floor lines, mullions) must fade to its average once it's under a pixel, or it crawls as the view moves: see `lineAA()` in the HQ's shader. And keep separate surfaces of a far tower a few units apart: at 900 m the depth buffer can't tell apart surfaces under a metre apart, and they flicker.
 - **Keep the aviation-light count the same** when you edit a tower (five for Jeddah Tower, three for Burj Assila, one `TALL` entry for most others). Their number feeds the seeded layout that follows; see "Traps" in `ARCHITECTURE.md`.
@@ -153,29 +160,29 @@ sardi: { ch: '08', title: 'Sardi', ar: 'سردي', sub: 'BOOKS, NARRATED IN ARAB
 
 ## 10. Colours, fonts and layout of the page
 
-- **Interface colours:** the CSS variables at the top of the `<style>` in `index.html`.
-- **Fonts:** the Google Fonts link in `index.html`. If a new font is drawn onto a canvas texture, also add it to the font list in `src/02-ui.js` (the `document.fonts.load` line), or the first frame may draw it in a fallback font.
-- **Buttons:** the bottom-right buttons are in `index.html` (`#controls`), and their icons are in `ICON` in `src/02-ui.js`.
+- **Colours:** the CSS variables at the top of `src/site.css`. The four keys (red About, green Work, yellow Projects, cyan Contact) and white Outside are used on the bar, the panels and the TV alike.
+- **Fonts:** Handjet (headings, keys, the TV) and IBM Plex Sans with IBM Plex Sans Arabic (text), cut down to the letters the site needs and served from `assets/fonts/`. `tools/fonts.py` makes them; a letter that isn't in there falls back to the system's font.
+- **Buttons:** they're in `index.html` (`#top`, `#bar`), and their icons are `ICON` in `src/02-ui.js`: pixel drawings, one string per row, `#` for a filled square.
 
 ## 11. The phone's Sulala screens
 
-`assets/sulala.js` holds captured screens of sulala.app as JPEG data URIs, keyed by page. `drawPhone()` in `src/21-desk-objects.js` draws them.
-- **To refresh them:** screenshot the pages at the same size and replace the data URIs.
+`assets/phone/` holds captured screens of sulala.app, 600 px wide: `home`, `coffee` and `search`, with the header and the bar at the bottom (`nav`, on a transparent background) separate because they stay put while the page scrolls. `drawPhone()` in `src/21-desk-objects.js` draws them.
+- **To refresh them:** capture the pages at the same width and replace the files.
 - **On zya.sa:** the phone shows the live site instead, once sulala.app allows being framed (see `docs/ARCHITECTURE.md`).
 
 ## 12. The billboard (easter egg)
 
 A rooftop LED billboard over the old town, seen from the window view. It cycles through `BILLBOARD.ads` in `src/01-content.js` and shows `BILLBOARD.contact` (the address) after each one. Clicking it in the window view starts an email to `BILLBOARD.email`.
 - **Ads:** one or two short lines each; the text shrinks to fit. Arabic works too.
-- **Timing:** the `hold` values in `src/15-billboard.js`.
+- **Timing:** the `hold` values in `src/45-billboard.js`.
 - **Position:** `g.position` there. It sits on the right of the window view, so portrait phones don't see it.
 
 ## 12b. Loading, and three.js
 
-- **Reading sharpness:** once the camera settles on something (any item but the window), the picture goes to at least the screen's own resolution and draws fewer frames (`READ_FPS` at the top of `src/35-loop-boot.js`, `READ_DPR` in `src/03-renderer.js`), so text on the TV, the phone, the résumé and the diplomas reads sharp on weak devices too.
-- **When the room is slow:** `BOOT_OFFER` (3.5 s: the loading screen offers the text version) and `BOOT_SWITCH` (10 s: it goes there by itself) at the end of `src/02-ui.js`. The room keeps loading; the visitor goes back with the "3D room" button.
-- **Updating three.js:** `npm install three@<version>`, then `python3 tools/vendor.py` (copies the files the room uses into `public/vendor/three`), change the version in the comments if you like, and run `npm run check`. If you import another addon in `src/00-setup.js`, add it to the import list there, to the list in `tools/vendor.py`, and to the names bound at the top of `src/03-renderer.js`.
-- **Nothing before `03-renderer.js` may use `THREE`:** files 00 to 02 run before three.js has arrived.
+What loads when is described at the top of `docs/ARCHITECTURE.md`. To keep it quick:
+- **What counts is what comes before the picture:** `index.html` with `src/site.css` inside, `page.js` (`src/0*.js`), one font and the still picture, about 95 KB together. `python3 build.py` prints the sizes. Keep new code for the room in `1*` and up, and big pictures out of `assets/room/` unless they're needed at the start (`itex(name, { later: true })`).
+- **How sharp the room starts on which device:** `gpuTier()` in `src/04-boot.js` sorts graphics chips by name, and `QUALITY` in `src/10-renderer.js` says how many million pixels each sort starts with. From there it measures and adjusts itself.
+- **Updating three.js:** `npm install three@<version>`, `npm run vendor`, then `npm run check`. If you need another part of three.js, add its name to `EXPORTS` in `tools/vendor.mjs` first.
 
 ## 13. Arabic
 
@@ -193,5 +200,5 @@ The whole site follows the visitor's language: Arabic for browsers set to Arabic
 ```bash
 npm run check                    # must say ok for night and day
 git add -A && git commit -m "…"  # one change per commit
-npm run deploy                   # or upload dist/ to Cloudflare Pages
+npm run deploy                   # or npm run archive, and upload the zip in the Cloudflare dashboard
 ```

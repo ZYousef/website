@@ -17,12 +17,12 @@ vec3 skyN(vec3 d){ // the blue hour in direction d
   vec3 c=mix(mix(vec3(.20,.105,.135),vec3(1.02,.40,.135),w*w),mix(vec3(.105,.075,.165),vec3(.40,.165,.215),w),smoothstep(0.,.075,y));
   c=mix(c,mix(vec3(.040,.050,.165),vec3(.105,.080,.225),w),smoothstep(.05,.20,y)); return mix(c,vec3(.009,.017,.075),smoothstep(.15,.52,y)); }
 vec3 skyD(vec3 d){ // and in the afternoon: pale and hazy low down, blue overhead
-  float y=max(d.y,0.); vec3 c=mix(vec3(.66,.74,.78),vec3(.36,.56,.86),smoothstep(0.,.16,y)); return mix(c,vec3(.10,.27,.68),smoothstep(.12,.7,y)); }
+  float y=max(d.y,0.); vec3 c=mix(vec3(.76,.78,.76),vec3(.34,.56,.88),smoothstep(0.,.17,y)); return mix(c,vec3(.065,.23,.68),smoothstep(.10,.62,y)); }
 vec3 skyAt(vec3 d){ return day<=0.?skyN(d):day>=1.?skyD(d):mix(skyN(d),skyD(d),day); }
 vec3 dusk(vec3 N){ return vec3(.036,.044,.108)*(.62+.38*N.y)+vec3(.40,.16,.09)*max(dot(N,vec3(-.94,.12,-.32)),0.); } // what the evening sky puts on a wall facing N
-vec3 sunny(vec3 N){ return vec3(.20,.23,.29)+vec3(.92,.82,.64)*max(dot(N,SUN),0.)+vec3(.08,.10,.13)*max(N.y,0.); }
+vec3 sunny(vec3 N){ return vec3(.15,.18,.25)+vec3(1.12,.95,.68)*max(dot(N,SUN),0.)+vec3(.06,.08,.12)*max(N.y,0.); }
 vec4 air(vec3 c,vec3 W){ // humid air: far things fade into the sky behind them, low ones sooner than towers. Ends every shader out here.
-  vec3 v=W-cameraPosition; float l=length(v), h=max(W.y-(${GY.toFixed(1)}),0.), k=l*mix(.00040,.00034,day), f=1.-exp(-k*k); f=max(f,(1.-exp(-l*.00055))*exp(-h/38.)*mix(.55,.40,day)); v/=l;
+  vec3 v=W-cameraPosition; float l=length(v), h=max(W.y-(${GY.toFixed(1)}),0.), k=l*mix(.00040,.00029,day), f=1.-exp(-k*k); f=max(f,(1.-exp(-l*.00055))*exp(-h/38.)*mix(.55,.30,day)); v/=l;
   return show(mix(c,skyAt(normalize(vec3(v.x,max(v.y,.012),v.z))),f),1.); }`;
 const OUTVS = `varying vec3 vL,vW,vN; void main(){ vec4 p=vec4(position,1.); vec3 n=normal; vL=position;
 #ifdef USE_INSTANCING
@@ -67,16 +67,17 @@ part(() => { // land
     uniforms: { coast: coastU },
     vertexShader: OUTVS,
     fragmentShader: `${NOISE} ${CXAT}
+      float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*smoothstep(b+w,b-w,x); }
       void main(){
-        vec2 p=vW.xz; float cd=p.x-cxAt(p.y);
+        vec2 p=vW.xz; float cd=p.x-cxAt(p.y); // cd: metres from the water
         float nn=n2(p*.05)*.6+n2(p*.31)*.4;
-        vec3 col=vec3(.020,.021,.036)*(.75+.5*nn);
+        vec3 col=vec3(.040,.038,.056)*(.75+.5*nn);
         float ez=abs(fract((p.y+140.)/70.+.5)-.5)*70., nx=abs(fract(p.x/110.+.5)-.5)*110.;
         float aE=fwidth(ez)+.01, aN=fwidth(nx)+.01, fp=max(fwidth(p.x),fwidth(p.y)), avg=smoothstep(2.,9.,fp); // fp: metres per pixel
         float old=step(p.x,380.)*step(-480.,p.y)*step(36.,cd);
         float rE=mix(1.-smoothstep(6.-aE,6.+aE,ez),12./70.,avg), rN=mix(1.-smoothstep(6.-aN,6.+aN,nx),12./110.,avg);
         float road=(1.-(1.-rE)*(1.-rN))*step(32.,cd)*(1.-old);
-        col=mix(col,vec3(.034,.034,.048),road);
+        col=mix(col,vec3(.047,.046,.066),road);
         float walk=mix(max(smoothstep(aE+.6,0.,abs(ez-7.)),smoothstep(aN+.6,0.,abs(nx-7.))),.05,avg)*step(32.,cd)*(1.-old);
         col+=vec3(.03,.026,.02)*walk;
         float lx=abs(mod(p.x+12.5,25.)-12.5), lz=abs(mod(p.y+152.5,25.)-12.5);
@@ -90,17 +91,22 @@ part(() => { // land
         vec2 cs=vec2(26.,21.); vec2 q=p/cs; vec2 qi=floor(q); vec2 qf=fract(q)-.5; vec2 bd=(.5-abs(qf))*cs;
         float lane=mix(1.-smoothstep(1.4,2.6,min(bd.x,bd.y)),.3,smoothstep(1.,4.,fp));
         float corner=exp(-dot(bd,bd)/14.)*step(.35,h1(qi*3.1));
-        col=mix(col,vec3(.024,.02,.017),lane*old); col+=sodium*(corner*.11+lane*.012)*old;
-        float prom=smoothstep(42.,34.,cd)*smoothstep(10.,14.,cd);
-        col=mix(col,vec3(.06,.044,.032)+sodium*.045*exp(-pow(abs(mod(p.y,25.)-12.5),2.)/18.),prom);
+        col=mix(col,vec3(.050,.043,.050),lane*old); col+=sodium*(corner*.10+lane*.018)*old;
+        // the Corniche: the beach, a tiled promenade under the lamps, a lawn with the palms, and the road with its dashed lines (the cars: 44)
+        float bw=max(.14,fp*.55), prom=band(cd,9.5,17.4,bw), lawn=band(cd,17.4,22.,bw), way=band(cd,23.,35.4,bw), edge=band(cd,22.,23.,bw)+band(cd,35.4,38.,bw);
+        float dash=(max(band(cd,26.,26.22,bw),band(cd,32.2,32.42,bw))*step(.45,fract(p.y/9.))+band(cd,29.05,29.4,bw))*min(1.,.22/bw+.12);
+        float lit=(.55+.45*exp(-pow(abs(mod(p.y,18.)-9.),2.)/22.)); vec3 lampy=sodium*lit;
+        col=mix(col,vec3(.085,.066,.058)*(.9+.1*step(.5,fract(cd*.5)))+lampy*.26*exp(-pow((cd-14.)/7.,2.)),prom);
+        col=mix(col,vec3(.026,.040,.026)*(.7+.6*nn)+lampy*.07,lawn); col=mix(col,vec3(.046,.044,.062)+lampy*.085*exp(-(cd-18.)*.06),way); col=mix(col,vec3(.10,.085,.082),edge); col+=vec3(.30,.26,.24)*dash*way;
         float beach=smoothstep(12.,9.,cd)*smoothstep(-1.,2.,cd);
         col=mix(col,vec3(.055,.048,.04)*(.8+.4*nn),beach);
         float sw0=max(3.,fp*1.6); col+=vec3(.55,.6,.65)*.14*smoothstep(sw0,0.,abs(cd-.5))*(3./sw0)*(.55+.45*sin(p.y*.07+time*.7));
         if(day>0.){ // sunlit sand-coloured ground, grey asphalt, pale pavements, promenade tiles, beach and surf
-          vec3 dc=vec3(.39,.31,.21)*(.8+.4*nn);
+          vec3 dc=vec3(.42,.32,.20)*(.8+.4*nn);
           dc=mix(dc,vec3(.11,.11,.12)*(.9+.2*nn),road); dc=mix(dc,vec3(.54,.46,.35),walk);
           dc=mix(dc,vec3(.36,.26,.16)*(.8+.3*n2(p*.4)),lot*step(32.,cd));
-          dc=mix(dc,vec3(.41,.33,.22),lane*old); dc=mix(dc,vec3(.7,.57,.4)*(.92+.08*sin(p.y*.8)),prom);
+          dc=mix(dc,vec3(.34,.29,.22)*(.9+.2*nn),lane*old); dc=mix(dc,vec3(.72,.58,.42)*(.9+.1*step(.5,fract(cd*.5)))*(.96+.04*step(.5,fract(p.y*.33))),prom);
+          dc=mix(dc,vec3(.13,.25,.055)*(.75+.5*nn),lawn); dc=mix(dc,vec3(.125,.125,.135)*(.92+.16*nn),way); dc=mix(dc,vec3(.62,.55,.45),edge); dc=mix(dc,vec3(.85),dash*way);
           dc=mix(dc,vec3(.92,.63,.31)*(.85+.3*nn),beach);
           float sw=max(2.5,fp*1.6); dc+=vec3(1.4)*smoothstep(sw,0.,abs(cd-.5))*(2.5/sw)*(.5+.5*sin(p.y*.07+time*.7)); // surf: never thinner than a pixel
           col=mix(col,dc,day); }
@@ -116,7 +122,7 @@ part(() => { // the sea: it mirrors the sky, more the flatter you look across it
       float w=mix(.5,n2(vW.xz*vec2(.05,.016)+vec2(time*.04,time*.1))*.6+n2(vW.xz*vec2(.22,.07)-time*.18)*.4,k); // far off, the ripples average out instead of sparkling
       vec3 N=normalize(vec3((w-.5)*.16,1.,(w-.5)*.30)), R=reflect(-V,N); R.y=abs(R.y); float fr=.03+.97*pow(1.-clamp(dot(N,V),0.,1.),4.);
       float shore=smoothstep(-90.,0.,vW.x-(${COAST[3][0].toFixed(1)}));
-      vec3 c=mix(mix(vec3(.006,.012,.030),mix(vec3(.030,.095,.17),vec3(.045,.22,.26),shore*.85)*(.8+.4*w),day),skyAt(R),clamp(fr,0.,1.)*mix(.85,.72,day));
+      vec3 c=mix(mix(vec3(.006,.012,.030),mix(vec3(.022,.090,.19),vec3(.030,.27,.30),shore*.9)*(.8+.4*w),day),skyAt(R),clamp(fr,0.,1.)*mix(.85,.72,day));
       if(day<1.){ vec2 tf=normalize(fount.xz-cameraPosition.xz), tp=normalize(vW.xz-cameraPosition.xz); float dF=length(fount.xz-cameraPosition.xz), dP=length(vW.xz-cameraPosition.xz);
         c+=(1.-day)*(vec3(.75,.85,1.)*smoothstep(.9975,1.,dot(tf,tp))*step(dP,dF+20.)*smoothstep(dF*.35,dF,dP)*pow(w,2.5)*1.1+vec3(1.,.5,.2)*pow(w,5.)*.5*shore); } // the fountain's and the promenade's lights in the water
       if(day>0.) c+=day*(vec3(1.,.95,.84)*pow(max(dot(reflect(-V,vec3(0.,1.,0.)),SUN),0.),35.)*w*w*2.4+vec3(.7)*pow(w,7.)*(.25+.5*shore));

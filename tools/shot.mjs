@@ -1,19 +1,16 @@
-// Headless screenshots of the site. Run from the project root after `npm install`.
-import { chromium } from 'playwright-core';
-import fs from 'fs'; import path from 'path';
-const [,, out='shot.png', w='1440', h='900', hash='', wait='6000', act=''] = process.argv;
-const browser = await chromium.launch({ executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : 'chrome', args: process.env.GPU ? [] : ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] }); // installed Chrome; CHROME=/path overrides, GPU=1 uses the real GPU instead of software GL
-const page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +(process.env.DSF||1), reducedMotion: process.env.RM ? 'reduce' : 'no-preference', colorScheme: process.env.CS || 'dark' });
-const logs=[]; page.on('console', m => logs.push(m.type()+': '+m.text())); page.on('pageerror', e => logs.push('PAGEERROR: '+e.message));
-await page.route('**/*', async r => {
-  const u = r.request().url();
-  if (u.startsWith('http://local/')) { const f = u.slice(13).split(/[#?]/)[0] || 'index.html'; if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' }); return r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'application/javascript' : f.endsWith('.mp3') ? 'audio/mpeg' : f.endsWith('.woff2') ? 'font/woff2' : f.endsWith('.woff') ? 'font/woff' : 'text/html' }); }
-  if (u.includes('fonts.googleapis')) return r.fulfill({ body: fs.readFileSync('fontcache/local.css'), contentType: 'text/css' });
-  return r.abort();
-});
-await page.goto('http://local/' + (process.env.PAGE || 'dist/index.html') + (hash ? '#' + hash : ''));
-await page.waitForTimeout(+wait);
-if (act) { await page.evaluate(act); await page.waitForTimeout(2500); }
-await page.screenshot({ path: out, timeout: 120000 });
-console.log(logs.slice(0,30).join('\n'));
-await browser.close();
+// Pictures of the site as it is in src/ right now, with the 3D room up. After `npm install`:
+//   node tools/shot.mjs                                     the opening view, 1440 × 900, by night → rev/home.png
+//   node tools/shot.mjs home,work,sulala,window day phone   several items (their address: zya.sa/#work), by day, on a phone
+// The words after the items, in any order: day | night, ar | en, phone, and text for the text version. A size like 1280x800 sets the window.
+import fs from 'fs';
+import { openChrome, openSite, openRoom } from './chrome.mjs';
+const [items = 'home', ...words] = process.argv.slice(2), has = w => words.includes(w), size = words.map(w => /^(\d+)x(\d+)$/.exec(w)).find(Boolean), phone = has('phone');
+const viewport = size ? { width: +size[1], height: +size[2] } : phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+const site = await openSite(), browser = await openChrome({ gl: true, args: ['--mute-audio'] }); fs.mkdirSync('rev', { recursive: true });
+const page = await openRoom(browser, site.url, { extra: has('ar') ? '&lang=ar' : '&lang=en', viewport, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1, colorScheme: has('day') ? 'light' : 'dark', reducedMotion: 'reduce' });
+if (has('text')) await page.evaluate(() => setLofi(true)); else await page.waitForFunction(() => OBJ.pano?.visible === false, null, { timeout: 60000 }).catch(() => { }); // (the live city outside comes last)
+for (const id of items.split(',')) {
+  if (id !== 'home') await page.evaluate(h => { location.hash = h; }, id); await page.waitForTimeout(1800);
+  const f = `rev/${[id, ...words].join('-')}.png`; await page.screenshot({ path: f, timeout: 120000 }); console.log(f);
+}
+await browser.close(); site.stop();

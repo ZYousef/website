@@ -1,4 +1,4 @@
-// src/01c-tape-marks.js · Written by tools/tape_marks.py from the recordings in audio/ and audio/ar/: run it again after
+// src/33a-tape-marks.js · Written by tools/tape_marks.py from the recordings in audio/ and audio/ar/: run it again after
 // re-recording a chapter. Per chapter (oldest first) and language, in seconds into the recording:
 // marks = the same points of the story in both recordings (its start, where each paragraph starts, the last word);
 // phrases = where the voice starts again after each pause. Switching the tapes' language mid-tape maps the place through

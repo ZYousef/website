@@ -3,7 +3,7 @@
 // Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── the room's light ───────────────────────── */
 // Nothing in the room is lit while it runs: how much of each light reaches every point was worked out beforehand, bounces and
-// soft shadows included (tools/bake.py, Blender), and comes with the page as assets/room/light.bin and light.webp. For each point
+// soft shadows included (tools/bake.py, Blender), and comes with the page as assets/room/light.bin and light.avif. For each point
 // that's four numbers: the desk lamp, the window (sky), the sun through the lattice, and how open the spot is (AO). The shader
 // only multiplies them by the lights' colours, so the lamp, the TV and day/night can still be switched and faded.
 // When something has moved or changed since the last bake its numbers don't fit any more, and it gets a rough estimate instead
@@ -12,22 +12,23 @@ const LAMP = { p: new THREE.Vector3(-.3756, 1.1664, -.056), d: new THREE.Vector3
 const TVF = { x: 0, y: D + .06 + .215, z: -.2 + .183 }; // the middle of the TV's screen
 const crtOn = { value: 1 }, crtC = { value: new THREE.Color(.10, .42, .5) }; // how bright the TV is, and the colour it throws on the desk
 const lightK = { value: new THREE.Vector4(1, 1, 1, 1) }; // the brightest value of each channel in the bake (the numbers are stored 0 to 1, as square roots)
-const U = { uTime: timeU, uDay: dayU, uRes: resU, uLamp: LAMP.on, uCrt: crtOn, uCrtC: crtC, uK: lightK, uLP: { value: LAMP.p }, uLD: { value: LAMP.d } };
+const eyeU = { value: 1 }; // how wide the eye is open: up close on something in a dark corner it adapts (eyeFor, 30)
+const U = { uTime: timeU, uEye: eyeU, uDay: dayU, uRes: resU, uLamp: LAMP.on, uCrt: crtOn, uCrtC: crtC, uK: lightK, uLP: { value: LAMP.p }, uLD: { value: LAMP.d } };
 
 // What every shader shares: the film curve (AgX with a little punch), a soft vignette, and a dither so dark gradients don't band.
 // show() takes linear light and returns the pixel; every fragment shader in src/ ends with it.
 const SHOW = `
-uniform float uTime,uDay; uniform vec2 uRes;
+uniform float uTime,uDay,uEye; uniform vec2 uRes;
 float hash1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 film(vec3 c){
   c=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*max(c,0.);
   c=clamp((log2(max(c,1e-7))+12.47393)/16.5,0.,1.); vec3 a=c*c,b=a*a;
   c=15.5*b*a-40.14*b*c+31.96*b-6.868*a*c+.4298*a+.1191*c-.00232;
-  float l=dot(c,vec3(.2126,.7152,.0722)); c=pow(max(c,0.),vec3(1.18)); c=l*0.+mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.3);
+  c=pow(max(c,0.),vec3(1.18)); c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.3);
   return mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*c;
 }
 vec4 show(vec3 c,float a){
-  vec2 q=gl_FragCoord.xy/uRes-.5; c*=mix(1.5,1.15,uDay)*(1.-dot(q,q)*.62);
+  vec2 q=gl_FragCoord.xy/uRes-.5; c*=uEye*mix(1.5,1.15,uDay)*(1.-dot(q,q)*.62);
   return vec4(clamp(film(c),0.,1.)+(hash1(gl_FragCoord.xy)-.5)/200.,a);
 }`;
 
@@ -56,23 +57,23 @@ vec3 mirror(vec3 P,vec3 R,float r){ // the room as seen from P in direction R; r
 }
 float lattice(vec3 P){ // the sun comes through a lattice in the west wall, out of the picture on the left: its pattern where the beam meets P
   vec3 S=vec3(-.7204,.5003,.4803); vec3 H=P+S*((-2.2-P.x)/S.x); vec2 q=vec2(H.z,H.y);
-  float w=inBox(q,vec2(1.25,1.86),vec2(.62,.52),.03); vec2 k=q*13.; float m=sin(k.x)*sin(k.y), n=cos((k.x+k.y)*.5)*cos((k.x-k.y)*.5);
-  return w*smoothstep(-.35,.55,m+n*.55)*(.55+.45*smoothstep(.02,.06,abs(q.x-1.25)));
+  float w=inBox(q,vec2(.94,2.3),vec2(.92,.95),.03); vec2 k=q*13.; float m=sin(k.x)*sin(k.y), n=cos((k.x+k.y)*.5)*cos((k.x-k.y)*.5);
+  return w*smoothstep(-.35,.55,m+n*.55)*(.55+.45*smoothstep(.02,.06,abs(q.x-.94)));
 }
 vec3 lit(vec3 P,vec3 N,vec3 V,vec3 alb,float r,float metal,vec4 L){
   L*=L; float ao=L.w; vec3 e=uK.xyz*L.xyz;
   vec3 ld=uLP-P; float d2=dot(ld,ld); vec3 l=ld*inversesqrt(d2);
   vec3 E=mix(vec3(1.,.47,.20),vec3(1.,.70,.42),smoothstep(.0,.45,e.x))*e.x*uLamp*1.9;             // the lamp: bounced light is redder
-  E+=mix(vec3(.34,.33,.62)*.85,vec3(1.02,1.12,1.25)*2.3,uDay)*e.y;                                  // the window
+  E+=mix(vec3(.62,.52,.86)*.85,vec3(1.02,1.12,1.25)*2.3,uDay)*e.y;                                  // the window
   E+=vec3(1.,.83,.60)*5.2*uDay*e.z*lattice(P);                                                      // the sun
   vec3 tv=vec3(${TVF.x.toFixed(1)},${TVF.y.toFixed(3)},${TVF.z.toFixed(3)})-P; float t2=dot(tv,tv); tv*=inversesqrt(t2);
   E+=uCrtC*uCrt*.075*max(0.,-tv.z)*(max(0.,dot(N,tv))*.85+.15)/(t2+.03)*ao;                         // the TV
-  E+=mix(vec3(.040,.030,.040),vec3(.42,.38,.33),uDay)*ao*(.75+.25*N.y);                             // whatever is left in the room
+  E+=mix(vec3(.066,.050,.058),vec3(.42,.38,.33),uDay)*ao*(.75+.25*N.y);                             // whatever is left in the room
   vec3 c=alb*(1.-metal)*E;
   vec3 R=reflect(-V,N); float nv=clamp(dot(N,V),0.,1.); vec3 f0=mix(vec3(.04),alb,metal), F=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);
   float so=clamp(pow(nv+ao,exp2(-12.*r-1.))-1.+ao,0.,1.);
   c+=F*so*mix(mirror(P,R,r),E*.8,smoothstep(.45,.9,r));
-  float a=r*r+.012, vis=clamp(e.x*uK.x*0.+e.x*3.*d2+.0,0.,1.); vec3 H=normalize(l+V); float nh=max(0.,dot(N,H)), q=nh*nh*(a*a-1.)+1.; // the lamp's own highlight
+  float a=r*r+.012, vis=clamp(e.x*3.*d2,0.,1.); vec3 H=normalize(l+V); float nh=max(0.,dot(N,H)), q=nh*nh*(a*a-1.)+1.; // the lamp's own highlight
   c+=F*vec3(1.,.74,.46)*uLamp*vis*smoothstep(.45,.75,dot(-l,uLD))*max(0.,dot(N,l))*min(a*a/(q*q),60.)*.035/d2;
   return c;
 }`;
@@ -185,7 +186,7 @@ function dress(geo, mesh, key) { // the light on a finished geometry, which sits
   const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, L = new Uint8Array(n * 4), b = BAKE?.g[key], fits = b && b[1] === n && b[2] === sumOf(P.array);
   if (fits) L.set(BAKE.d.subarray(b[0] * 4, (b[0] + n) * 4));
   else { mesh.updateWorldMatrix(true, false); _nm.extractRotation(mesh.matrixWorld); for (let i = 0; i < n; i++) guessLight(_w.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), _n.fromBufferAttribute(N, i).applyMatrix4(_nm), L, i * 4); if (BAKE) (BAKE.stale ||= []).push(key); }
-  geo.setAttribute('aL', new THREE.BufferAttribute(L, 4, true)); SETTLED.push([key, mesh]);
+  geo.setAttribute('aL', new THREE.BufferAttribute(L, 4, true)); SETTLED.push([key, mesh]); let l = 0, w = 0; for (let i = 0; i < n * 4; i += 4) { l += L[i] * L[i]; w += L[i + 1] * L[i + 1]; } mesh.userData.lit = [n, l / 65025 * lightK.value.x, w / 65025 * lightK.value.y];
 }
 const paint = (C, S, i, n, m) => { const e = m.glow ? Math.sqrt(Math.min(1, m.glow / 40)) : 0, c = [m.c.r, m.c.g, m.c.b].map(v => Math.sqrt(Math.min(1, v)) * 255); for (let k = i; k < i + n; k++) { C.set(c, k * 4); C[k * 4 + 3] = e * 255; S[k * 4] = m.r * 255; S[k * 4 + 1] = m.m * 255; } };
 function settle(name) { // join a named group's plain parts, dress the rest, and register what the pointer can hit

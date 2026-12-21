@@ -61,6 +61,7 @@ function draw(raw, busy) {
   camera.position.copy(cam.pos).add(_cp.set(smooth.x * par + smooth.x * .62 * walk, -smooth.y * par * .6 - smooth.y * .05 * walk, 0));
   if (out) { const dist = cam.tgt.distanceTo(cam.pos); _cf.copy(cam.tgt).sub(cam.pos).normalize(); _cr.crossVectors(_cf, UP).normalize(); camera.lookAt(_ct.copy(cam.tgt).addScaledVector(_cr, smooth.x * dist * .025).addScaledVector(UP, -smooth.y * dist * .012)); }
   else camera.lookAt(_ct.copy(cam.tgt).add(_cp.set(smooth.x * .2 * walk, 0, 0)));
+  const eye = EYE.t[0] + (EYE.t[1] - EYE.t[0]) * dayU.value; eyeU.value += (eye - eyeU.value) * Math.min(1, raw * 2.4);
   noiseU.value = Math.max(0, (noiseUntil - now) / 380) * .5;
   if (t - lastScreen > 1 && (screenState.mode === 'play' || screenState.mode === 'menu')) { lastScreen = t; drawScreen(); }
   if (screenState.mode === 'tape' && TV.on) { const el = (now - screenState.t0) / 1000; if (el > -1 && el < 0) noiseU.value = Math.max(noiseU.value, .32); if (t - lastScreen > (el < 34 || NARR.on ? .07 : .5)) { lastScreen = t; drawScreen(); } }
@@ -86,10 +87,10 @@ const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))])
 const gpuDone = () => new Promise(r => { const s = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl2.flush(); (function poll() { const k = gl2.clientWaitSync(s, 0, 0); if (k === gl2.ALREADY_SIGNALED || k === gl2.CONDITION_SATISFIED || performance.now() - t0 > 4000) { gl2.deleteSync(s); r(); } else setTimeout(poll, 8); })(); });
 async function readBake() { // the light worked out beforehand (tools/bake.py): a line of JSON, then the numbers, gzipped
   try {
-    const r = await fetch(asset('room/light.bin')); if (!r.ok) return null; let b = await r.arrayBuffer();
+    warmUp(); const r = await WARM.light; if (!r?.ok) return null; let b = await r.arrayBuffer();
     if (new Uint8Array(b, 0, 2).join() === '31,139') b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const u = new Uint8Array(b), nl = u.indexOf(10), h = JSON.parse(new TextDecoder().decode(u.subarray(0, nl))), n = h.n, src = u.subarray(nl + 1), d = new Uint8Array(n * 4);
-    for (let c = 0; c < 4; c++) { let v = 0; for (let i = 0, o = c * n; i < n; i++) { v = v + src[o + i] & 255; d[i * 4 + c] = v; } } // (each light by itself, as steps from the point before: it packs smaller)
+    for (let c = 0; c < 4; c++) { let v = 0; const k = 255 / h.s[c]; for (let i = 0, o = c * n; i < n; i++) { v = v + src[o + i] & 255; d[i * 4 + c] = v * k + .5; } } // (each light by itself, as steps from the point before: it packs smaller)
     return { ...h, d };
   } catch (e) { return null; }
 }

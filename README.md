@@ -25,7 +25,7 @@ src/                  the JavaScript, in numbered files joined in name order int
   01-content.js       ← THE WORDS: bio, links, skills, awards, jobs, the tape story, education, every panel
   01a-arabic.js       ← the same words in Arabic (the site follows the visitor's language; a switch in the header)
   01b-interface.js    ← the interface's words, English and Arabic side by side (buttons, hints, labels, the viewer's tools)
-  01c-tape-marks.js   ← where the English and Arabic recordings of each tape line up (written by tools/tape_marks.py)
+  33a-tape-marks.js   ← where the English and Arabic recordings of each tape line up (written by tools/tape_marks.py)
   02-ui.js            panel HTML, the text version, button icons, the loading screen and its fallback to the text version
   02-viewer.js        the résumé viewer (#cv): highlights that follow the lines, notes, downloads; no three.js, so it works in the text version
   03-renderer.js      renderer, auto resolution, the day/night registry, texture helpers
