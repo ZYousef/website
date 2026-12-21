@@ -1,27 +1,14 @@
 // src/32-lamp-daynight-sound.js · The lamp, the day/night switch (setDay), the room's ambient sound and small effects (sfx).
-// The site is these files joined in name order into one module (build.py, dev.py): top-level names are shared across files.
-/* lamp + sound */
-let lampOn = true;
-function toggleLamp(quiet) { shadowFrames = 2; lampOn = !lampOn; lampLight.intensity = lampOn ? 2.4 : 0; lampFill.intensity = lampOn ? .35 : 0; OBJ.bulb.material.color.setRGB(...(lampOn ? [3.2, 2.3, 1.5] : [.15, .12, .1])); if (quiet !== true) blip(); }
-
-/* day and night */
-const bDay = $('#bDay'), themeMeta = document.querySelector('meta[name=theme-color]');
+// Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
+/* the lamp, day and night */
+let lampOn = true; const LAMPF = { t: 1 }; // (LAMP.on fades to LAMPF.t in the frame loop)
+function toggleLamp(quiet) { lampOn = !lampOn; LAMPF.t = +lampOn; if (quiet !== true) { blip(); drawnAt = 0; } }
 function applyDay(k) { dayU.value = k; DAYFX.forEach(f => f(k)); }
-function dayUI() {
-  const d = !!DAY.t; document.body.classList.toggle('day', d); themeMeta?.setAttribute('content', d ? '#e7e1d6' : '#0b0a0a');
-  bDay.innerHTML = d ? ICON.sun : ICON.moon;
-  bDay.setAttribute('aria-label', tr(d ? 'day.on' : 'day.off')); bDay.title = tr('day.title', d, !!DAY.pick);
-}
-function setDay(day, pick) {
-  if (pick) { DAY.pick = day ? 'day' : 'night'; try { sessionStorage.setItem('zya-day', DAY.pick); } catch (e) {} }
-  if (+day === DAY.t) return dayUI(); DAY.t = +day; dayUI();
-  if (lampOn === !!day) toggleLamp(true); // the desk lamp goes off for the day and back on at dusk
-  if (current === 'window') fillPanel('window');
-  if (screenState.mode === 'play' || screenState.mode === 'menu') drawScreen();
-  if (reduced) { DAY.v = DAY.t; applyDay(DAY.v); }
-}
-bDay.onclick = () => { setDay(!DAY.t, true); blip(); };
-DAY.set = setDay; dayUI();
+LIVE.day = () => { // (setDay, 03) the room fades to the new time of day in the frame loop
+  OBJ.panoFor?.(DAY.t); // (the picture outside the window, while there's no live city yet)
+  if (lampOn === !!DAY.t) toggleLamp(true); // the desk lamp goes off for the day and back on at dusk
+  if (screenState.mode === 'play' || screenState.mode === 'menu') drawScreen(); if (reduced) { DAY.v = DAY.t; applyDay(DAY.v); } blip();
+};
 let actx = null, master = null, soundOn = false, noiseBuf = null;
 const ROOM = .3, ROOM_UNDER = .13, ROOM_OUT = .24; // room sound level: normally, under the tape's voice, under it while you look outside
 function sfx(kind) {
@@ -70,6 +57,6 @@ function toggleSound(forTape) {
   if (!soundOn) narrStop(); // sound off pauses the tape where it is; sound on picks it up again
   else if (forTape !== true && TAPE.cur >= 0 && TV.on && NARR.i === TAPE.cur && !NARR.held && NARR.chain && !NARR.chain.el.ended) narrPlay(TAPE.cur);
 }
-function soundUI() { const b = $('#bSound'); b.setAttribute('aria-pressed', soundOn); b.innerHTML = soundOn ? ICON.soundOn : ICON.soundOff; b.title = tr(soundOn ? 'sound.on' : 'sound.off'); }
+function soundUI() { const b = $('#bSound'), t = tr(soundOn ? 'sound.on' : 'sound.off'); b.setAttribute('aria-pressed', soundOn); b.innerHTML = `${soundOn ? ICON.soundOn : ICON.soundOff}<span>${tr('sound')}</span>`; b.setAttribute('aria-label', tr('sound')); b.title = t; }
 $('#bSound').onclick = () => toggleSound(); soundUI();
 

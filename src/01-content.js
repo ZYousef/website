@@ -1,5 +1,5 @@
 // src/01-content.js · THE WORDS. Bio, links, skills, awards, jobs, the tape story, education and every clickable item's panel. Most edits happen here.
-// The site is these files joined in name order into one module (build.py, dev.py): top-level names are shared across files.
+// Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── content ───────────────────────── */
 const SITE = {
   name: 'Yousef Alzahrani', ar: 'يوسف الزهراني',

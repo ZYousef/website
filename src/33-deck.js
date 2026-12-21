@@ -1,5 +1,5 @@
 // src/33-deck.js · The tape deck: playing the recordings, the TV's power button, eject, volume by where you look, sound placed at the TV.
-// The site is these files joined in name order into one module (build.py, dev.py): top-level names are shared across files.
+// Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── the tape deck ───────────────────────── */
 // A tape plays as soon as it goes in (that click is what lets the browser play sound) and keeps playing while you look around
 // the room. It stops when you press the TV's red power button (on the set, or the ⏻ on its screen), click the deck's slot or the
@@ -122,7 +122,7 @@ function hearFrom() { // the listener is the camera
 }
 function narrUI() {
   const ej = panel.querySelector('[data-eject]'); if (ej) ej.hidden = !(TAPE.cur >= 0 && current === 'job-' + TAPE.cur);
-  $('#bTape').hidden = !(TAPE.cur >= 0); $('#bTape').title = TAPE.cur >= 0 ? tr('tape.in', chapterOf(TAPE.cur) + 1) : '';
+  $('#bTape').hidden = !(TAPE.cur >= 0); $('#bTape').title = TAPE.cur >= 0 ? tr('tape.in', chapterOf(TAPE.cur) + 1) : ''; $('#bTape').disabled = false;
   const b = panel.querySelector('[data-listen]'); if (!b) return; const n = +b.dataset.listen;
   narrAvail(n).then(d => {
     if (!d || !b.isConnected) return; const el = NARR.chain?.el, mine = NARR.i === n && TAPE.cur === n, playing = NARR.on && mine;
@@ -156,7 +156,7 @@ function menuPick(c) {
   select('job-' + n); // frames the TV, puts the tape in and plays it
 }
 function crtPx(x, y) { // a point on the page to canvas pixels on the TV's screen (same barrel curve as its shader), or null
-  mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObject(OBJ.crtScreen, false)[0];
+  aimAt(x, y); const h = ray.intersectObject(OBJ.crtScreen, false)[0];
   if (!h) return null; let u = h.uv.x * 2 - 1, v = h.uv.y * 2 - 1; const ox = Math.abs(v) / 5.5, oy = Math.abs(u) / 4.5; u += u * ox * ox; v += v * oy * oy;
   return [(u * .5 + .5) * 1024, (1 - (v * .5 + .5)) * 768];
 }
@@ -181,8 +181,6 @@ $('#bTape').onclick = () => { ejectNow(); blip(); };
 // tapes only (remembered as 'zya-tapes'); the header's switch (setUILang, 02) changes the whole site and the tapes follow it.
 // Mid-tape, playing or paused, the switch carries on from the same place in the other recording (voiceTo, below); before the
 // tape has started it starts in the other language; without that recording the screen just types.
-const AR = { avail: false };
-function langOn() { return AR.avail || LANG === 'ar' || UILANG === 'ar' || /[?&]lang=/.test(location.search); }
 function arProbe() { if (!AR.avail) narrAvail(STORY[0].job, 'ar').then(d => { if (d && !AR.avail) { AR.avail = true; langUI(); lineUpOther(); } }); }
 function langUI() { panel.querySelectorAll('[data-lang]').forEach(b => b.hidden = !langOn()); if (screenState.mode === 'menu') drawScreen(); }
 function setLang(l, follow) { // follow: the site's language changed and the tapes go with it (not remembered on their own)
@@ -200,7 +198,7 @@ function tapeAfresh(n) { // tape n from the top, in the tapes' language (playing
   if (go && TV.on) narrPlay(n);
 }
 // Switching mid-tape carries the voice across. tapeAt() maps the time in one recording to the same point of the story in the
-// other through the chapter's marks (01c: the story's start, its paragraphs and the last word, found in both recordings), and
+// other through the chapter's marks (33a: the story's start, its paragraphs and the last word, found in both recordings), and
 // phraseAt() moves that back to the start of the phrase it falls in, so the other voice starts on a word instead of in the
 // middle of one (the sentence you were in, now in the other language). The new voice starts silent, seeks there, then the two
 // crossfade: the old one keeps talking until the new one is ready, so nothing goes quiet. Paused, it lines the other recording
@@ -243,7 +241,7 @@ function voiceTo(l) {
   if (to.readyState >= 1) seek(); else { to.addEventListener('loadedmetadata', seek, { once: true }); if (!playing && to.networkState === 1) to.load(); } // (iPhones load nothing ahead)
   if (playing) to.play().catch(() => { }); // (inside the click: browsers allow it)
 }
-function resUI() { const mx = resMode === 'max'; $('#bRes').setAttribute('aria-pressed', mx); $('#bRes').title = tr(mx ? 'res.max' : 'res.auto'); }
-$('#bRes').onclick = () => { resMode = resMode === 'auto' ? 'max' : 'auto'; store('zya-hd', resMode === 'max' ? '1' : undefined); resUI(); perf.ts = []; perf.cool = 2; applyRes(); };
+/* the picture quality button: Auto (the device decides, adaptRes in 35) → HD (every pixel of the screen) → Light */
+function resUI() { const b = $('#bRes'), t = tr('res.' + resMode); b.innerHTML = `<b>${tr('res.' + resMode + '.s')}</b><span>${t}</span>`; b.setAttribute('aria-label', t); b.title = tr('res.' + resMode + '.t'); }
+$('#bRes').onclick = () => { resMode = { auto: 'hd', hd: 'light', light: 'auto' }[resMode]; store('zya-q', resMode === 'auto' ? null : resMode); resUI(); perf.ts = []; perf.cool = 1; applyRes(); };
 resUI();
-

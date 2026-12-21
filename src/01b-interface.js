@@ -2,37 +2,38 @@
 // version's headings, the résumé viewer's tools. tr('key') gives the one for the site's language (UILANG); a function entry takes
 // the values it needs (tr('tv.chapter', 2)). Plus the content in the site's language (siteL, itemL, jobL…: 01-content.js with
 // 01a-arabic.js laid over it in Arabic).
-// The site is these files joined in name order into one module (build.py, dev.py): top-level names are shared across files.
+// Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── the interface's words ───────────────────────── */
 const ord = n => AR_ORD[n - 1] ?? n; // 1 → الأول (chapters are counted in words in Arabic)
 const WORDS = {
-  // the header, the hint, the loading screen, the text version
+  // the bar, the hint, the small buttons' menu, the text version
+  'close': ['Close', 'إغلاق'], 'menu': ['More', 'المزيد'],
   'brand': ['Yousef Alzahrani, home', 'يوسف الزهراني، الرئيسية'],
   'nav': ['Sections', 'الأقسام'],
   'nav.about': ['About', 'عني'], 'nav.work': ['Work', 'الخبرات'], 'nav.projects': ['Projects', 'المشاريع'], 'nav.contact': ['Contact', 'تواصل'], 'nav.window': ['Outside', 'النافذة'],
   'lang.btn': ['عربي', 'English'], // the switch names the other language, in that language
   'lang.title': ['اقرأ الموقع بالعربية', 'Read the site in English'],
   'panel': ['Details', 'التفاصيل'],
-  'hint.d': ['Click anything on the desk, or the window to look outside. Esc goes back, arrow keys browse.', 'انقر أي شيء على المكتب، أو النافذة لتنظر إلى الخارج. Esc للرجوع، والأسهم للتنقل.'],
-  'hint.m': ['Tap anything on the desk, or the window to look outside. Pinch to step back out.', 'اضغط أي شيء على المكتب، أو النافذة لتنظر إلى الخارج. قرّب إصبعيك للرجوع.'],
-  'boot.skip': ['Read the text version →', 'اقرأ النسخة النصية ←'],
-  'boot.wait': ['The 3D room is still loading. Everything is here in the meantime, and the button at the bottom right lights up once the room is ready.', 'الغرفة ثلاثية الأبعاد ما زالت تُحمَّل. كل شيء هنا في الأثناء، وسيضيء الزر أسفل اليسار حين تجهز الغرفة.'],
-  'boot.back': ['← Back to the 3D room', '→ العودة إلى الغرفة ثلاثية الأبعاد'],
-  'room.btn': ['3D room', 'الغرفة ثلاثية الأبعاد'], 'room.loading': ['Loading the 3D room', 'جارٍ تحميل الغرفة'],
-  'room.wait': ['The 3D room is still loading', 'الغرفة ثلاثية الأبعاد ما زالت تُحمَّل'], 'room.back': ['Back to the 3D room', 'العودة إلى الغرفة ثلاثية الأبعاد'],
+  'hint.d': ['Click anything on the desk, or the window. Esc goes back, arrow keys browse.', 'انقر أي شيء على المكتب، أو النافذة. Esc للرجوع، والأسهم للتنقل.'],
+  'hint.m': ['Tap anything on the desk, or the window.', 'اضغط أي شيء على المكتب، أو النافذة.'],
+  'room.btn': ['3D room', 'الغرفة ثلاثية الأبعاد'],
+  'room.load': ['Load the 3D room', 'حمّل الغرفة ثلاثية الأبعاد'], // (where the picture of it stays: no graphics chip, data saver)
   'text': ['Text version', 'النسخة النصية'],
   'lofi.skills': ['Skills', 'المهارات'], 'lofi.projects': ['Projects', 'المشاريع'], 'lofi.experience': ['Experience', 'الخبرات'],
   'lofi.education': ['Education', 'التعليم'], 'lofi.awards': ['Awards', 'الجوائز'], 'lofi.contact': ['Contact', 'التواصل'], 'lofi.email': ['Email:', 'البريد:'],
-  // the round buttons, bottom right (bottom left in Arabic)
+  // the small buttons, top right (top left in Arabic; behind the menu button on phones)
   'tape.eject': ['Eject the tape', 'أخرج الشريط'],
   'tape.in': [n => `Chapter ${n} is in the deck. Eject it.`, n => `الفصل ${ord(n)} في المشغّل. اضغط لإخراجه.`],
   'day.on': ['Daytime. Switch to night', 'نهار. بدّل إلى الليل'], 'day.off': ['Night. Switch to day', 'ليل. بدّل إلى النهار'],
   'day.title': [(d, pick) => `${d ? 'Daytime' : 'Night'}${pick ? ', picked for this visit' : ', from your system setting'}. Press to switch.`,
     (d, pick) => `${d ? 'نهار' : 'ليل'}${pick ? '، اخترته لهذه الزيارة' : '، حسب إعداد جهازك'}. اضغط للتبديل.`],
   'sound': ['Sound', 'الصوت'], 'sound.on': ['Sound is on. Press to mute.', 'الصوت يعمل. اضغط لكتمه.'], 'sound.off': ['Sound is off. Press to turn it on.', 'الصوت مكتوم. اضغط لتشغيله.'],
-  'res': ['Maximum resolution', 'أعلى دقة'],
-  'res.max': ['Sharpest picture, always. Press to let the device decide.', 'أوضح صورة دائمًا. اضغط ليقرّر جهازك.'],
-  'res.auto': ['Resolution follows what your device can handle. Press for the sharpest picture.', 'الدقة تتبع قدرة جهازك. اضغط لأوضح صورة.'],
+  // the picture's sharpness: what the button says when open (on phones), next to its icon, and on hover
+  'res.auto': ['Sharpness: automatic', 'الوضوح: تلقائي'], 'res.hd': ['Sharpness: HD', 'الوضوح: عالٍ'], 'res.light': ['Sharpness: light', 'الوضوح: خفيف'],
+  'res.auto.s': ['Auto', 'آلي'], 'res.hd.s': ['HD', 'HD'], 'res.light.s': ['Light', 'خفيف'],
+  'res.auto.t': ['As sharp as this device runs smoothly. Press for HD, every pixel of the screen.', 'بأوضح ما يعمل به جهازك بسلاسة. اضغط للوضوح العالي بكل نقاط الشاشة.'],
+  'res.hd.t': ['HD: every pixel of the screen, always. Press for the light picture, easy on the battery.', 'وضوح عالٍ بكل نقاط الشاشة دائمًا. اضغط للصورة الخفيفة، ألطف على البطارية.'],
+  'res.light.t': ['Light: fewer pixels, easy on the battery. Press to let the device decide.', 'صورة خفيفة ألطف على البطارية. اضغط ليقرّر جهازك.'],
   // the panels
   'cv.view': ['View resume', 'اعرض السيرة الذاتية'],
   'prev': ['Previous', 'السابق'], 'next': ['Next', 'التالي'], 'more': ['Show more', 'اعرض المزيد'], 'less': ['Show less', 'اعرض أقل'],
@@ -70,7 +71,7 @@ const WORDS = {
   'zoom.in': ['Click to zoom in', 'انقر للتكبير'], 'zoom.out': ['Click to zoom out · drag to move', 'انقر للتصغير · اسحب للتحريك'],
   'phone.app': ['Scroll or tap the app', 'مرّر أو اضغط في التطبيق'],
   'page.turn': [n => `Turn the page<small>to page ${n} of 2</small>`, n => `اقلب الصفحة<small>إلى الصفحة ${n} من 2</small>`],
-  // the résumé viewer (02-viewer.js)
+  // the résumé viewer (50-viewer.js)
   'cv.dialog': ['Resume viewer', 'عارض السيرة الذاتية'], 'cv.tools': ['Tools', 'الأدوات'],
   'cv.hl': ['Highlight', 'تظليل'], 'cv.hl.t': ['Highlight text (H)', 'ظلّل النص (H)'], 'cv.colour': ['Highlight colour', 'لون التظليل'],
   'cv.note': ['Note', 'ملاحظة'], 'cv.note.t': ['Add a note (N)', 'أضف ملاحظة (N)'],
