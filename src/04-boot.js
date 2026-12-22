@@ -53,8 +53,8 @@ function gpuTier(n) {
   if (/iris|\bxe\b|radeon|vega|adreno|immortalis|xclipse/i.test(n)) return 'mid';
   return /intel|\bhd graphics|\buhd/i.test(n) ? 'low' : 'mid';
 }
-function gpuStart() { // the canvas and its context, made while the code is still on its way; false if the picture should stay
-  const c = document.createElement('canvas'), gl = c.getContext('webgl2', { alpha: false, antialias: true, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !FORCE3D }); if (!gl) return false;
+function gpuStart() { // the canvas and its context, made by index.html while this was still on its way; false if the picture should stay
+  const { c, gl } = gpu0(); if (!gl) return false;
   const x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); Object.assign(GPU, { canvas: c, gl, name: n, tier: gpuTier(n) });
   if (GPU.tier === 'none') { GPU.tier = 'low'; if (!FORCE3D) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return false; } }
   stage.append(c); return true;

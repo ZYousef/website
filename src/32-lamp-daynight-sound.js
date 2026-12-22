@@ -10,7 +10,7 @@ LIVE.day = () => { // (setDay, 03) the room fades to the new time of day in the 
   if (screenState.mode === 'play' || screenState.mode === 'menu') drawScreen(); if (reduced) { DAY.v = DAY.t; applyDay(DAY.v); } blip();
 };
 let actx = null, master = null, soundOn = false, noiseBuf = null;
-const ROOM = .3, ROOM_UNDER = .13, ROOM_OUT = .24; // room sound level: normally, under the tape's voice, under it while you look outside
+const LOUD = .3, LOUD_UNDER = .13, LOUD_OUT = .24; // room sound level: normally, under the tape's voice, under it while you look outside
 function sfx(kind) {
   if (!soundOn || !actx) return; const t = actx.currentTime;
   if (kind === 'off' || kind === 'on') { // the set: a soft thump and the line whine falling (off), a tick and a rising crackle (on)
@@ -52,7 +52,7 @@ function ensureAudio() {
 function blip() { if (!soundOn || !actx) return; const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(400, t + .06); g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .08); o.connect(g).connect(master); o.start(t); o.stop(t + .1); }
 function toggleSound(forTape) {
   try { ensureAudio(); actx.resume(); } catch (e) { return; }
-  soundOn = !soundOn; master.gain.setTargetAtTime(soundOn ? ROOM : 0, actx.currentTime, .3);
+  soundOn = !soundOn; master.gain.setTargetAtTime(soundOn ? LOUD : 0, actx.currentTime, .3);
   soundUI(); blip();
   if (!soundOn) narrStop(); // sound off pauses the tape where it is; sound on picks it up again
   else if (forTape !== true && TAPE.cur >= 0 && TV.on && NARR.i === TAPE.cur && !NARR.held && NARR.chain && !NARR.chain.el.ended) narrPlay(TAPE.cur);

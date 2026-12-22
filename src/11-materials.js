@@ -185,14 +185,25 @@ function guessLight(p, n, out, o) { // no bake for this one: the four lights at 
   const open = Math.min(1, .62 + .38 * n.y * .5 + Math.min(.3, Math.max(0, p.y - D) * 1.2));
   out[o] = Math.sqrt(Math.min(1, lamp)) * 255; out[o + 1] = Math.sqrt(Math.min(1, sky * .09 + .03)) * 255; out[o + 2] = Math.sqrt(Math.max(0, -.7204 * n.x + .5003 * n.y + .4803 * n.z)) * 255; out[o + 3] = Math.sqrt(open) * 255;
 }
-// the baked numbers: { k: brightest values, g: { name: [first vertex, how many, checksum] }, d: the four numbers per vertex }
-let BAKE = null; const SETTLED = []; // (SETTLED: every lit mesh with its name in the bake, for tools/bake.py)
+const SETTLED = []; // every lit mesh, with its name in the bake (tools/bake.mjs) and the checksum of its shape
 const sumOf = a => { let h = 0; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ Math.round(a[i] * 2000), 16777619) >>> 0; return h; };
-function dress(geo, mesh, key) { // the light on a finished geometry, which sits in the scene as `mesh`
-  const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, L = new Uint8Array(n * 4), b = BAKE?.g[key], fits = b && b[1] === n && b[2] === sumOf(P.array);
-  if (fits) L.set(BAKE.d.subarray(b[0] * 4, (b[0] + n) * 4));
-  else { mesh.updateWorldMatrix(true, false); _nm.extractRotation(mesh.matrixWorld); for (let i = 0; i < n; i++) guessLight(_w.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), _n.fromBufferAttribute(N, i).applyMatrix4(_nm), L, i * 4); if (BAKE) (BAKE.stale ||= []).push(key); }
-  geo.setAttribute('aL', new THREE.BufferAttribute(L, 4, true)); SETTLED.push([key, mesh]); let l = 0, w = 0; for (let i = 0; i < n * 4; i += 4) { l += L[i] * L[i]; w += L[i + 1] * L[i + 1]; } mesh.userData.lit = [n, l / 65025 * lightK.value.x, w / 65025 * lightK.value.y];
+function dress(geo, mesh, key) { // makes room for the light on a finished geometry, which sits in the scene as `mesh`
+  geo.setAttribute('aL', new THREE.BufferAttribute(new Uint8Array(geo.attributes.position.count * 4), 4, true)); SETTLED.push([key, mesh, sumOf(geo.attributes.position.array)]);
+}
+// The light itself (light.bin, read by 35), the last thing to go on, as it's usually the last to arrive. BAKE: { k: brightest values,
+// g: { name: [first corner, how many, checksum, average lamp and window light] }, d: the four numbers per corner, t: the tiles of light.avif }.
+// A shape that has changed since it was worked out gets a guess.
+let BAKE = null;
+function lightUp(bake) {
+  BAKE = bake; if (bake) { lightK.value.fromArray(bake.k); bake.t.forEach(t => LIGHT_TILES[t[0]][t[1]].fromArray(t.slice(2))); }
+  for (const [key, mesh, sum] of SETTLED) {
+    const { position: P, normal: N, aL } = mesh.geometry.attributes, L = aL.array, n = P.count, b = bake?.g[key], fits = b && b[1] === n && b[2] === sum; let l = 0, w = 0;
+    if (fits) { L.set(bake.d.subarray(b[0] * 4, (b[0] + n) * 4)); l = b[3]; w = b[4]; } else {
+      mesh.updateWorldMatrix(true, false); _nm.extractRotation(mesh.matrixWorld); if (bake) (bake.stale ||= []).push(key);
+      for (let i = 0; i < n; i++) { guessLight(_w.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), _n.fromBufferAttribute(N, i).applyMatrix4(_nm), L, i * 4); l += L[i * 4] ** 2 / n / 65025; w += L[i * 4 + 1] ** 2 / n / 65025; }
+    }
+    aL.needsUpdate = true; mesh.userData.lit = [n, l * n * lightK.value.x, w * n * lightK.value.y]; // (what it gets from the lamp and the window altogether, for eyeFor in 30)
+  }
 }
 const paint = (C, S, i, n, m) => { const e = m.glow ? Math.sqrt(Math.min(1, m.glow / 40)) : 0, c = [m.c.r, m.c.g, m.c.b].map(v => Math.sqrt(Math.min(1, v)) * 255); for (let k = i; k < i + n; k++) { C.set(c, k * 4); C[k * 4 + 3] = e * 255; S[k * 4] = m.r * 255; S[k * 4 + 1] = m.m * 255; } };
 function settle(name) { // join a named group's plain parts, dress the rest, and register what the pointer can hit

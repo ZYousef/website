@@ -1,12 +1,12 @@
 """The light in the room, followed around by Blender's Cycles. tools/bake.mjs runs this inside Blender and hands it the shapes:
-    python tools/bake.py <folder with room.json, points.f32, tris.u32> <assets/room> full|quick
+    python tools/bake.py <folder with room.json, points.f32, tris.u32> <light-full.bin> full|quick
 
 Four lights, each by itself, so that the page can still switch and fade them (LIGHT in src/11-materials.js puts them together):
   0 the desk lamp: a small bulb inside the lamp's shade, with everything it bounces off
   1 the window: the sky's light coming in through the opening, bounces included
   2 the sun: only what stands in its way; the lattice it comes through is drawn by the shader
   3 how open a place is (ambient occlusion, up to 30 cm away)
-They're worked out for every corner of every shape (light.bin), and finely for the three big flat surfaces, the wall, the sill and
+They're worked out for every corner of every shape (light-full.bin), and finely for the three big flat surfaces, the wall, the sill and
 the desk top (light.png, then .avif and .webp: a grey picture per light, side by side).
 """
 import gzip, json, math, pathlib, sys, time
@@ -174,7 +174,7 @@ for _ in range(12):
     if not k.any(): break
     s, m = np.zeros_like(fill), np.zeros(len(pts)); np.add.at(s, e[k, 0], fill[e[k, 1]]); np.add.at(m, e[k, 0], 1); new = m > 0; fill[new] = s[new] / m[new, None]; known |= new
 val = np.where(hid[:, None], fill * [.5, .5, .5, .6], val)
-if (out.parent.parent / 'rev').is_dir(): np.savez(out.parent.parent / 'rev' / 'bake.npz', # (everything as it came out, for looking into)
+if (rev := out.parent.parent / 'rev').is_dir(): np.savez(rev / 'bake.npz', # (everything as it came out, for looking into)
           val=val, **{f'{n}_{c}': t for (n, c), t in tiles.items()})
 
 # ── what the page gets ──
@@ -211,5 +211,5 @@ n = len(pts); STEPS = [127, 63, 31, 63]; u = np.stack([np.round(np.round(enc(val
 for m in meta['meshes']: g[m['key']] = [at, m['n'], m['sum']]; at += m['n']
 head = json.dumps({'n': n, 'k': K.tolist(), 's': STEPS, 'g': g, 't': t}, separators=(',', ':')).encode()
 steps = np.diff(np.c_[np.zeros((4, 1), np.uint8), u].astype(int), axis=1).astype(np.uint8).tobytes()
-(out / 'light.bin').write_bytes(gzip.compress(head + b'\n' + steps, 9, mtime=0))
-print(f'light.bin {(out / "light.bin").stat().st_size / 1024:.0f} KB, light.png {atlas_w} x {H}, {time.time() - t0:.0f} s')
+out.write_bytes(gzip.compress(head + b'\n' + steps, 9, mtime=0))
+print(f'light-full.bin {out.stat().st_size / 1024:.0f} KB, light.png {atlas_w} x {H}, {time.time() - t0:.0f} s')

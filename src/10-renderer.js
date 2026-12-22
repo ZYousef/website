@@ -2,15 +2,16 @@
 // canvas textures, and the registry of objects you can point at (OBJ, group, pickable).
 // Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── renderer / scene ───────────────────────── */
-// The canvas and its WebGL2 context were made in 04-boot.js, while three.js was still on its way (GPU: what device this is).
+// The canvas and its WebGL2 context were made in index.html (gpu0) while the scripts were still on their way (GPU, 04: what device
+// this is).
 // The room is drawn in one pass straight to the screen: every material does its own light and film curve (11-materials.js), so
 // there are no shadow maps, no light passes and no post-processing, and the browser smooths the edges (MSAA) by itself.
 const renderer = new THREE.WebGLRenderer({ canvas: GPU.canvas, context: GPU.gl, alpha: false, stencil: false });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; // (the shaders write the finished colour)
 renderer.setClearColor(0x05070c, 1); renderer.info.autoReset = false; renderer.debug.checkShaderErrors = FORCE3D; // (asking for a shader's error log makes the page wait for it: only the tools do, with ?3d)
 // How sharp. Each kind of GPU starts at what it can afford (QUALITY: millions of pixels a frame), so a good one opens at the
-// screen's full resolution and a weak one opens light. While it runs, frame times move it up or down (adaptRes, 35), and where
-// it settles is remembered for this device. The quality button overrides that: HD = every pixel of the screen, Light = few.
+// screen's full resolution and a weak one opens light. While it runs, how busy the chip is moves it up or down (adaptRes, 35), and
+// where it settles is remembered for this device. The quality button overrides that: HD = every pixel of the screen, Light = few.
 const NATIVE = Math.max(1, window.devicePixelRatio || 1), QUALITY = { high: 9, mid: 3, low: 1.3 };
 const dprFor = mp => Math.sqrt(mp * 1e6 / Math.max(1, innerWidth * innerHeight));
 const MIN_DPR = Math.min(NATIVE, .75), clampDpr = v => Math.min(NATIVE, Math.max(MIN_DPR, v));
@@ -74,20 +75,20 @@ const allFed = () => new Promise(r => { (function look() { specks(); if (EARLY.l
 /* ───────────────────────── textures ───────────────────────── */
 // Pictures and canvases go to the graphics chip as they are, top row first (turning them over would cost time on the page's
 // thread), so shaders read them with TEX() (11), which counts from the top.
-const TEXS = []; // every texture there is when the room starts (35 sends them over one by one)
 function texOf(img, { srgb = true, rep = null } = {}) {
-  const t = new THREE.Texture(img); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.flipY = false; TEXS.push(t);
+  const t = new THREE.Texture(img); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.flipY = false;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   if (img) t.needsUpdate = true; return t;
 }
 const pen = c => c.getContext('2d', { willReadFrequently: true }); // (makes the browser draw it with the processor: the graphics chip has its hands full with shaders while the room is built, and drawing through it would mean waiting for them)
 function ctex(w, h, draw, o) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(pen(c), w, h); return texOf(c, o); }
 // a picture file from assets/ (for one in room/ that comes as both, its name without the .avif or .webp): the texture is there at
-// once and fills in when the file arrives
+// once and fills in when the file arrives. Those of things that aren't in the opening view (o.later) are asked for once the room is up.
 const LOADS = []; // what the first view needs before it can be shown (35 waits for these)
+let calm; const CALM = new Promise(r => { calm = r; });
 function itex(name, o = {}) {
-  const t = texOf(null, o), p = (name.startsWith('room/') ? roomImg(name.slice(5)) : unpack(later(name))).then(im => {
-    t.image = im; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; o.then?.(im); // (once the graphics chip has it, the copy here can go)
+  const t = texOf(null, o), p = (o.later ? CALM : Promise.resolve()).then(() => name.startsWith('room/') ? roomImg(name.slice(5)) : unpack(later(name))).then(im => {
+    t.image = im; t.needsUpdate = true; renderer.initTexture(t); im.close(); o.then?.(im); // (straight to the graphics chip, then the copy here can go)
   }).catch(() => { });
   if (!o.later) LOADS.push(p); return t;
 }

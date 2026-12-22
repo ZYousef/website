@@ -17,23 +17,35 @@ function readCheck(now) {
   const want = resMode !== 'hd' && cam.t >= 1 && !downAt && !fingers.size && now - READ.move > 350 && (!!current && current !== 'window' || now - READ.ptr > 900 && now - bootAt > 4000);
   if (want !== READ.on) { READ.on = want; if (Math.abs(renderer.getPixelRatio() - dpr()) > .01) applyRes(); perf.ts = []; perf.cool = Math.max(perf.cool, .3); }
 }
-// Frame times decide RES.dpr: the typical one of 16 (so a hitch doesn't count). Slow: fewer pixels. Quick for a while, with the
-// graphics chip less than half busy where the browser can tell (TQ): more, up to the screen's own. A step up that turned out
-// slow becomes the ceiling, so it settles instead of bouncing; where it settles is remembered for the next visit.
-const perf = { ts: [], cool: .25, lastUp: -99, ceil: NATIVE, gpu: 0, cost: 0 }, SLOW = GPU.tier === 'low' ? .036 : .024;
+// What decides RES.dpr is how busy the graphics chip is, as that's what pixels cost: when it's behind (working most of the time, and
+// frames still come late) it gets fewer, when it's done early it gets more, up to the screen's own. How often frames come says
+// little by itself. A phone or a laptop that's saving its battery gets 30 a second however little there is to draw.
+// A step up that turned out too much becomes the ceiling, so it settles instead of going up and down; where it settles is
+// remembered for the next visit.
+const perf = { ts: [], gs: [], cool: .5, lastUp: -99, ceil: NATIVE, cost: 0 }, [LATE, GOAL] = GPU.tier === 'low' ? [.036, .024] : [.019, .012]; // (seconds: frames further apart than this are late, and how long the chip should need for one; a weak chip may draw 30 a second)
+const middle = a => a.sort((x, y) => x - y)[a.length >> 1];
 function adaptRes(step, t) {
   perf.ts.push(step); perf.cool -= step; if (perf.ts.length < 16) return;
-  const mid = perf.ts.sort((a, b) => a - b)[8]; perf.ts = []; if (perf.cool > 0 || resMode === 'hd') return; perf.cost = perf.gpu || mid; let d = RES.dpr;
-  if (mid > SLOW && d > MIN_DPR + .01) { if (t - perf.lastUp < 8) perf.ceil = Math.max(MIN_DPR, d * .92); d = Math.max(MIN_DPR, d * (mid > SLOW * 2 ? .62 : mid > SLOW * 1.4 ? .76 : .88)); perf.cool = .5; }
-  else if (mid < .0185 && d < perf.ceil - .02 && !(perf.gpu > .0085)) { d = Math.min(perf.ceil, d * 1.18); perf.lastUp = t; perf.cool = 1.5; }
+  const gap = middle(perf.ts), g = perf.gs.length > 2 ? Math.min(gap, middle(perf.gs)) : 0; perf.ts = []; if (!g) return; perf.gs = []; perf.cost = g; if (perf.cool > 0 || resMode === 'hd') return;
+  const have = Math.min(gap, 1 / 30); let d = RES.dpr;
+  if (gap > LATE && g > gap * .7 && d > MIN_DPR + .01) { if (t - perf.lastUp < 8) perf.ceil = Math.max(MIN_DPR, d * .92); d = Math.max(MIN_DPR, d * Math.max(.6, Math.sqrt(GOAL / g))); perf.cool = .4; }
+  else if (g < have * .4 && d < perf.ceil - .02 && resMode === 'auto') { d = Math.min(perf.ceil, d * Math.min(1.35, Math.sqrt(have * .6 / g))); perf.lastUp = t; perf.cool = 1; }
   else return;
   RES.dpr = +d.toFixed(2); store('zya-dpr2', RES.dpr); applyRes();
 }
-const gl2 = renderer.getContext(), TQ = gl2.getExtension('EXT_disjoint_timer_query_webgl2'); let tq = null, tqOn = false; // how long the graphics chip itself takes for a frame
+// That time comes from the chip's own clock where the browser passes it on (TQ), else from a fence: a marker behind the drawing,
+// looked at every few milliseconds until the chip has got there.
+const gl2 = renderer.getContext(), TQ = gl2.getExtension('EXT_disjoint_timer_query_webgl2'); let tq = null, tqOn = false, watched = 0;
 function timeGPU(end) {
-  if (!TQ) return; if (end) { if (tqOn) { gl2.endQuery(TQ.TIME_ELAPSED_EXT); tqOn = false; } return; }
-  if (tq) { if (!gl2.getQueryParameter(tq, gl2.QUERY_RESULT_AVAILABLE)) return; if (!gl2.getParameter(TQ.GPU_DISJOINT_EXT)) { const s = gl2.getQueryParameter(tq, gl2.QUERY_RESULT) / 1e9; perf.gpu = perf.gpu ? perf.gpu * .7 + s * .3 : s; } gl2.deleteQuery(tq); tq = null; }
-  if (!READ.on) { tq = gl2.createQuery(); gl2.beginQuery(TQ.TIME_ELAPSED_EXT, tq); tqOn = true; }
+  if (READ.on || resMode === 'hd') { if (end && tqOn) { gl2.endQuery(TQ.TIME_ELAPSED_EXT); tqOn = false; } return; }
+  if (TQ) {
+    if (end) { if (tqOn) { gl2.endQuery(TQ.TIME_ELAPSED_EXT); tqOn = false; } return; }
+    if (tq) { if (!gl2.getQueryParameter(tq, gl2.QUERY_RESULT_AVAILABLE)) return; if (!gl2.getParameter(TQ.GPU_DISJOINT_EXT) && tq.d === RES.dpr) perf.gs.push(gl2.getQueryParameter(tq, gl2.QUERY_RESULT) / 1e9); gl2.deleteQuery(tq); tq = null; }
+    tq = gl2.createQuery(); tq.d = RES.dpr; gl2.beginQuery(TQ.TIME_ELAPSED_EXT, tq); tqOn = true;
+  } else if (end && !(++watched % 2)) {
+    const s = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(), d = RES.dpr; gl2.flush(); let last = t0;
+    setTimeout(function look() { const now = performance.now(), done = gl2.getSyncParameter(s, gl2.SYNC_STATUS) === gl2.SIGNALED; if (!done && now - t0 < 400) { last = now; return setTimeout(look, 1); } gl2.deleteSync(s); if (d === RES.dpr && (last > t0 || now - t0 < 6)) perf.gs.push((last + now) / 2000 - t0 / 1000); }, 1); // (between the last look that found it busy and this one; nothing learnt if the page itself was late to look)
+  }
 }
 const restFps = () => { const k = (dpr() / RES.dpr) ** 2; return Math.min(30, Math.max(8, .5 / Math.max(.004, (perf.cost || .012) * k))); }; // at rest: at most half of what the device could do
 
@@ -89,32 +101,30 @@ const readingFonts = () => Promise.all([...heading('ي'), ...['A', 'ي'].flatMap
 const gpuDone = () => new Promise(r => { const s = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl2.flush(); (function poll() { const k = gl2.clientWaitSync(s, 0, 0); if (k === gl2.ALREADY_SIGNALED || k === gl2.CONDITION_SATISFIED || performance.now() - t0 > 4000) { gl2.deleteSync(s); r(); } else setTimeout(poll, 8); })(); });
 async function readBake() { // the light worked out beforehand (tools/bake.py): a line of JSON, then the numbers, gzipped
   try {
-    const r = await roomFile('light.bin'); if (!r.ok) return null; let b = await r.arrayBuffer();
+    const r = await roomFile('light.bin'); if (!r.ok) throw new Error(r.status); let b = await r.arrayBuffer();
     if (new Uint8Array(b, 0, 2).join() === '31,139') b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const u = new Uint8Array(b), nl = u.indexOf(10), h = JSON.parse(new TextDecoder().decode(u.subarray(0, nl))), n = h.n, src = u.subarray(nl + 1), d = new Uint8Array(n * 4);
     for (let c = 0; c < 4; c++) { let v = 0; const k = 255 / h.s[c]; for (let i = 0, o = c * n; i < n; i++) { v = v + src[o + i] & 255; d[i * 4 + c] = v * k + .5; } } // (each light by itself, as steps from the point before: it packs smaller)
     return { ...h, d };
-  } catch (e) { return null; }
+  } catch (e) { console.warn('zya.sa: no light.bin (' + e.message + '), the light is a guess'); return null; }
 }
 async function buildRoom() {
-  const bake = readBake(); await WALLS; await runParts(); roomAt(.72); BAKE = await bake;
-  if (BAKE) { lightK.value.fromArray(BAKE.k); if (BAKE.t) BAKE.t.forEach((t, i) => LIGHT_TILES[t[0]][t[1]].fromArray(t.slice(2))); }
+  await WALLS; await runParts(); roomAt(.72);
   let t = performance.now(); for (const n of [...GROUPS]) { settle(n); specks(); if (performance.now() - t > 7) { await breathe(); t = performance.now(); } }
   glowMesh(); pickables(); roomAt(.82);
 }
 (async () => {
   if (!GPU.gl) return;
-  const font = Promise.all(heading(inAr() ? 'Aي' : 'A')); // (what the TV writes with)
+  const light = readBake(), font = Promise.all(heading(inAr() ? 'Aي' : 'A')); // (what the TV writes with)
   await buildRoom(); applyDay(DAY.v); if (DAY.t) { toggleLamp(true); LAMP.on.value = 0; OBJ.bulb.material.color.setRGB(.55, .5, .45); }
   await within(font, 6000); for (const f of [drawScreen, drawPhone, () => drawLed('93°')]) { f(); await breathe(); }
-  const fed = within(allFed(), 5000); await within(Promise.all(LOADS), 15000); resize(); roomAt(.92);
-  const shaders = renderer.compileAsync(scene, camera).catch(() => { }); for (const t of TEXS) if (t.image) { renderer.initTexture(t); await breathe(); } // (one at a time, so the page never stops for long)
-  await shaders; await fed;
+  lightUp(await light); const fed = within(allFed(), 5000); await within(Promise.all(LOADS), 15000); resize(); roomAt(.92);
+  await renderer.compileAsync(scene, camera).catch(() => { }); await fed;
   if (current && ITEMS[current]) { const id = current; screenState = { mode: 'play', id: id.startsWith('job-') ? 'work' : id }; } // (a link to one thing: straight to it)
   draw(.001, false); await gpuDone(); bootAt = performance.now(); lastAt = bootAt; requestAnimationFrame(frame); roomUp();
   soundUI(); resUI(); if (current) { goTo(current); cam.t = 1; cam.pos.copy(cam.to.pos); cam.tgt.copy(cam.to.tgt); cam.fov = cam.to.fov; } else channel('home');
-  const idle = window.requestIdleCallback ?? (f => setTimeout(f, 200));
-  setTimeout(() => idle(() => { scene.add(BT.pts); OBJ.xbloom.add(steam); for (const m of [BT.pts.material, RIM]) early(m); EARLY.length = 0; loadPhone(); readingFonts(); arProbe(); if (GPU.tier !== 'low' && resMode !== 'light') cityNow(); }), 700); // then what isn't needed for the first look: the phone's app, and the live city
+  const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200);
+  setTimeout(() => idle(() => { scene.add(BT.pts); OBJ.xbloom.add(steam); for (const m of [BT.pts.material, RIM]) early(m); EARLY.length = 0; calm(); loadPhone(); readingFonts(); arProbe(); if (GPU.tier !== 'low' && resMode !== 'light') cityNow(); }), 700); // then what isn't needed for the first look: the phone's app, and the live city
   setTimeout(() => idle(() => OBJ.resume?.load()), 5000); // the real résumé pages
 })().catch(e => roomFailed(e.stack || e.message));
 // The city outside is the last thing to arrive. Until it's built, a picture of it stands behind the window (OBJ.pano, 12).

@@ -8,7 +8,7 @@ part(() => { // framed degrees on the left pier, laid out like Yousef's real KFU
     const g = group(i ? 'dipBS' : 'dipMS', d); g.position.set(-1.1, D.y, WZ + .012); // each one its own close-up (degree-ms, degree-bs)
     const fr = stdM('#17181b', .3), w = .27, h = .205, b = .012; add(BX(w, h, .012, .05), fr, g, 0, 0, -.003); // thin black frame, paper straight behind the glass like the originals
     [[0, h / 2 - b / 2, w, b], [0, b / 2 - h / 2, w, b], [w / 2 - b / 2, 0, b, h - 2 * b], [b / 2 - w / 2, 0, b, h - 2 * b]].forEach(([x, y, W, H]) => add(RB(W, H, .02, .002, 1, .05), fr, g, x, y, .001));
-    D.paper = add(PL(.246, .181, .03), stdM('#e4dccb', .8, 0, { map: itex(`room/diploma-${D.id}`) }), g, 0, 0, .0036);
+    D.paper = add(PL(.246, .181, .03), stdM('#e4dccb', .8, 0, { map: itex(`room/diploma-${D.id}`, { later: !ROOM.first.includes('diploma-ms') }) }), g, 0, 0, .0036);
     sharpUpClose(g, D.paper, `room/diploma-${D.id}-big`);
     D.glass = live(add(PL(.246, .181, .3), glassM(.05, 0, { boost: 1.4 }), g, 0, 0, .0082)); D.glass.renderOrder = 53; D.name = g.name;
   });

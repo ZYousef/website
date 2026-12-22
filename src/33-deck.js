@@ -47,7 +47,7 @@ function narrChain() {
   hs.connect(hf).connect(hg).connect(out); hs.start();
   const ended = e => {
     if (NARR.chain.el !== e) return; // (the other language's voice, faded out)
-    NARR.on = false; if (soundOn) master.gain.setTargetAtTime(ROOM, actx.currentTime, .8); narrUI();
+    NARR.on = false; if (soundOn) master.gain.setTargetAtTime(LOUD, actx.currentTime, .8); narrUI();
     const done = NARR.i, nx = STORY[chapterOf(done) + 1]; // the story carries on into the next tape, wherever you are in the room
     if (nx) setTimeout(() => {
       if (TAPE.cur !== done || NARR.on || !TV.on || !soundOn) return; // stopped, swapped, switched off or muted meanwhile
@@ -71,7 +71,7 @@ function narrPlay(i) { // call from a click where possible: browsers only start 
   actx.resume(); NARR.on = true; NARR.held = false; const tok = ++NARR.tok;
   const t = actx.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(1, t, .05); narrFocus(); hearFrom();
   el.play().catch(() => { // blocked, or no file (a play() that a later pause or load superseded is not news)
-    if (NARR.tok !== tok) return; NARR.on = false; out.gain.setTargetAtTime(0, actx.currentTime, .05); if (soundOn) master.gain.setTargetAtTime(ROOM, actx.currentTime, .5); narrUI();
+    if (NARR.tok !== tok) return; NARR.on = false; out.gain.setTargetAtTime(0, actx.currentTime, .05); if (soundOn) master.gain.setTargetAtTime(LOUD, actx.currentTime, .5); narrUI();
   });
   narrUI(); lineUpOther();
 }
@@ -82,14 +82,14 @@ function lineUpOther() { // the other language's recording of the tape in the de
 function narrStop() { // pauses where it is (eject rewinds: the next play of that tape loads it fresh)
   if (!NARR.chain) return; const { els, out } = NARR.chain, t = actx.currentTime, was = NARR.on; NARR.on = false; NARR.tok++; NARR.chain.swap++;
   out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .06); setTimeout(() => { if (!NARR.on) { els.en.pause(); els.ar.pause(); } }, 250); // fade, then stop
-  if (was && soundOn) master.gain.setTargetAtTime(ROOM, t, .6); narrUI();
+  if (was && soundOn) master.gain.setTargetAtTime(LOUD, t, .6); narrUI();
 }
 function narrFocus() { // full by the TV, softer elsewhere on the desk, softer and duller out of the window
   if (!NARR.chain || !actx) return; const it = current && ITEMS[current], t = actx.currentTime, outside = current === 'window';
   const near = !it || [].concat(it.obj).some(o => o === 'crt' || o === 'overview');
   NARR.chain.focus.gain.setTargetAtTime(outside ? .3 : near ? 1 : .58, t, .4);
   NARR.chain.lp.frequency.setTargetAtTime(outside ? 2300 : 7200, t, .4);
-  if (NARR.on && soundOn) master.gain.setTargetAtTime(outside ? ROOM_OUT : ROOM_UNDER, t, .5); // the room's own sound dips under the voice
+  if (NARR.on && soundOn) master.gain.setTargetAtTime(outside ? LOUD_OUT : LOUD_UNDER, t, .5); // the room's own sound dips under the voice
 }
 // A small furnished room's answer for the convolver: 7 ms of nothing, then noise that's different in each ear (so it surrounds
 // you rather than sitting in the middle), dying away over about half a second and getting darker as it goes.
