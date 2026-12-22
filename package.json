@@ -10,6 +10,7 @@
     "shot": "node tools/shot.mjs",
     "stills": "node tools/stills.mjs",
     "bake": "node tools/bake.mjs",
+    "labels": "node tools/labels.mjs",
     "deploy": "python3 build.py && npx wrangler deploy",
     "vendor": "node tools/vendor.mjs"
   },

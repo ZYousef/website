@@ -6,30 +6,31 @@ A map of the code for whoever edits it next. Recipes for common edits are in [ED
 
 The first visit is what the site is built around. Everything comes in the order a visitor needs it, and every step works without the ones after it:
 
-1. **`index.html`** (about 8 KB as sent) is the page with its styles inside. Its first script settles the language, day or night, and which still picture fits the window, and asks for that picture, the heading font and (at low priority) the room's code, all at once. The bar with its buttons and a few blurred pixels of the picture, which are inside the page, show as soon as it arrives.
-2. **The still picture** (`assets/room/still-<night|day>-<wide|tall>-<en|ar>`, 45 to 65 KB): the room, drawn beforehand from the real scene by `tools/stills.mjs`.
+1. **`index.html`** (10 KB as sent) is the page with its styles inside. The bar with its buttons and a few blurred pixels of the picture, which are inside the page, show as soon as it arrives. Its first script settles the language, day or night, and which still picture fits the window, and asks for **everything the room needs in one round**: that picture and the pixel font first, then, at low priority, the room's code, its light and its surfaces (`ROOM.first`). Each further round would cost a trip to the server and back, 0.1 s on a good line and more on a phone.
+2. **The still picture** (`assets/room/still-<night|day>-<wide|tall>-<en|ar>`, 47 to 70 KB): the room, drawn beforehand from the real scene by `tools/stills.mjs`.
 3. **`a/page.js`** (`src/0*.js`): the words, the panels, the text version, the keyboard. From here the site works: everything on the desk can be clicked in the picture (`HOTSPOTS`), which leans towards what was picked (`stillTo()`, 04).
-4. **The 3D room**, behind the picture: `a/vendor/three-room.min.js`, `a/base.js` (`1*`), `a/desk.js` (`2*`), `a/live.js` (`3*`), and the pictures and light in `assets/room/`. It's built in slices of a few milliseconds, draws its first frames under the picture, and the picture fades out (`roomUp()`).
+4. **The 3D room**, behind the picture: `a/vendor/three-room.min.js`, `a/base.js` (`1*`), `a/desk.js` (`2*`), `a/live.js` (`3*`), and the pictures and light in `assets/room/`. About 330 KB altogether. It's built in slices, with the graphics chip getting its shaders ready meanwhile, draws its first frame under the picture, and the picture fades out (`roomUp()`).
 5. **The live city** outside, `a/city.js` (`4*`). Until it's there, a picture of it stands behind the window (`OBJ.pano`, 12). On a weak graphics chip it stays that way until someone goes to the window.
-6. **Only when asked for:** the résumé viewer (`a/cv.js`, `a/viewer.css`), the recordings, the big pictures of the diplomas, `pdf-lib`. The phone's app screens and the résumé's pages come a few seconds later by themselves.
+6. **Only when asked for:** the résumé viewer (`a/cv.js`, `a/viewer.css`), the recordings, the big pictures of the diplomas, `pdf-lib`. The phone's app screens, the reading font and the résumé's pages come a few seconds later by themselves (the end of 35).
 
 `<html data-room>` says where it got to: `loading` → `ready`, or `still` (the picture is what this device gets: no WebGL2, no graphics chip, or data saver on; a button loads the room anyway), or `failed` (the picture stays). Add `?3d` to the address to load the room whatever the device, as the tools here do.
 
 ## The files and the build
 
 - **`src/*.js`** is the code, in numbered files. Files that share a first digit are joined in name order into one script: `0*` → `page.js`, `1*` → `base.js`, `2*` → `desk.js`, `3*` → `live.js`, `4*` → `city.js`, `5*` → `cv.js`. They're plain scripts, not modules, so they all share one scope: a name defined in `11-materials.js` is usable in `20-crt-tapes.js`. Something must be defined before code that runs at load time uses it; functions called later, from events or the frame loop, can sit anywhere. **Nothing in `0*` may use `THREE` or a name from a later digit**, because it runs before they arrive: it talks to the room through `LIVE` (03), whose functions the room fills in.
-- **`index.html`** is the shell: the first script (above), the bar, the round buttons, the containers. `src/site.css` goes inside it; `src/viewer.css` is a file of its own.
+- **`index.html`** is the shell: the first script (above), the bar, the round buttons, the containers, and `gpu0()` (below). It puts four names on `window`: `asset`, `STILL`, `ROOM` and `gpu0`. `src/site.css` goes inside it; `src/viewer.css` is a file of its own.
 - **`assets/`** is everything fetched under `a/`: pictures, fonts, the light, three.js. Code gets a file's address from `asset('room/walnut.avif')`.
-- **`dev.py`** puts it together on every request, for editing. **`build.py`** does it once into `dist/`: it checks the syntax (`node --check`), makes the scripts smaller with esbuild if it's installed, gives every file under `a/` a hash of its contents in its name, and fills in `index.html` (the list of hashes, the styles, the blurred pictures).
+- **`dev.py`** puts it together on every request, for editing. **`build.py`** does it once into `dist/`: it checks the syntax and that no name is used twice (`node --check`), makes the scripts smaller with esbuild if it's installed, gives every file under `a/` a hash of its contents in its name, and fills in `index.html` (the list of hashes, the styles, the blurred pictures).
 - **`public/`** is served as it is, at the root: `resume.pdf`, and `_headers`, which tells Cloudflare to let browsers keep `a/*` for good (a changed file has a new name) and check everything else.
-- **three.js 0.180** is one file with only the parts the room uses, made by `npm run vendor` (`tools/vendor.mjs`; 87 KB as sent instead of 330). Its own materials, lights, shadow maps and render passes are not in it.
+- **three.js 0.180** is one file with only the parts the room uses, made by `npm run vendor` (`tools/vendor.mjs`; 87 KB as sent instead of 330). Its own materials, lights, shadow maps, scene lighting and render passes are not in it: what the renderer keeps for them is cut out too (`PATCHES` there, which stops with a message when a new version of three.js no longer looks as expected).
 
 ## Starting the room
 
-1. **`04-boot.js`:** `loadRoom()` makes the canvas and its WebGL2 context while the code is still on its way, reads what graphics chip it is (`gpuTier()`: `high`, `mid`, `low`), and loads the four scripts in order. Once the still picture has arrived, `warmUp()` asks for the room's pictures and its light too, so they come in parallel with the code. A lost connection is tried again twice.
-2. **`10`** to **`24`:** the renderer, the materials, the room and the objects. Everything is built from code: no models are downloaded. Files don't build anything as they load; they queue it with `part(() => { … })`, and `runParts()` runs the queue in slices of about 7 ms with a breather in between, so the page never freezes.
-3. **`35-loop-boot.js`:** `buildRoom()` waits for the heading font (every label is drawn with it), runs the parts, gives every mesh its baked light (`settle()`, 11), then the shaders are compiled in the background (`compileAsync`), one frame is drawn and waited for (`gpuDone()`), the loop starts, and `roomUp()` fades the picture out. An address with a `#item` opens straight at it.
-4. If anything throws on the way, `roomFailed()` puts the picture back and the site carries on without the room.
+1. **`gpu0()`** (`index.html`) makes the canvas and its WebGL2 context right after the first paint, while the scripts are still on their way, and gives the graphics chip a tiny shader to get ready and draw with. The first one takes a chip about 0.3 s whatever it is, and now that time passes while the files travel.
+2. **`04-boot.js`:** `loadRoom()` reads what graphics chip it is (`gpuTier()`: `high`, `mid`, `low`) and runs the four scripts in order as they arrive. `warmUp()` unpacks the pictures on the browser's own threads (`createImageBitmap`), so the page doesn't stop for them. A lost connection is tried again twice.
+3. **`10`** to **`24`:** the renderer, the materials, the room and the objects. Everything is built from code: no models are downloaded. Files don't build anything as they load; they queue it with `part(() => { … })`, and `runParts()` runs the queue in slices of up to 40 ms with a breather in between, or at once when somebody has tapped something. Each material's shader goes to the chip the moment it exists (`early()`), and between the slices whatever has become ready draws a speck behind the picture (`specks()`), as the first drawing with a shader takes the chip a while too. Nothing ever waits for it: a fence says when it's done.
+4. **`35-loop-boot.js`:** `buildRoom()` runs the parts and joins the shapes (`settle()`, 11). The light goes in last (`lightUp()`), so its file never holds anything up. Then one real frame is drawn and waited for, the loop starts, and `roomUp()` fades the picture out. An address with a `#item` opens straight at it.
+5. If anything throws on the way, `roomFailed()` puts the picture back and the site carries on without the room.
 
 ## The résumé viewer (50-viewer.js)
 
@@ -42,8 +43,10 @@ The first visit is what the site is built around. Everything comes in the order 
 | `ITEMS`, `ORDER`, `PROJECTS` | 01 | Every focusable thing and its panel content; arrow-key order; project order. |
 | `current` | 03 | The open item's id, or `null` at home. |
 | `LIVE` | 03 | How the page talks to the room: `up`, and `go()`, `home()`, `day()`, `relang()`, `text()`, `key()`, which 31 and 32 fill in. |
+| `STILL`, `ROOM` | `index.html` | Which still picture this visit gets; the room's files that have been asked for. |
 | `HOTSPOTS` | 03a | Where each object is in the still pictures. Written by `tools/stills.mjs`. |
 | `GPU` | 04 | The canvas, its context, the graphics chip's name and tier. |
+| `LABELS`, `SHEET` | 13, 10 | Where each piece of lettering is in the picture with all of it (`labels.webp`). |
 | `OBJ` | 10 | Every named 3D group, by name (`group('name')` adds to it). |
 | `PICK`, `ACTION` | 10 | Meshes the mouse can hit, and what clicking each named object does: an `ITEMS` id, or a function (lamp, TV power, deck slot). `pickable(name, action)` registers one. |
 | `PARTS` | 10 | The building steps still to run (`part()`, `runParts()`). |
@@ -79,10 +82,12 @@ Close-ups are fitted, not hand-placed:
 
 ## The room's light (11, tools/bake.py)
 
-Nothing in the room is lit while it runs. **`npm run bake`** takes the finished room out of a headless browser, has Blender work out where every light reaches, bounces and soft shadows included, and writes `assets/room/light.bin` (four numbers for every corner of every shape) and `light.avif` (the same for the wall, the sill and the desk top, which are big and flat, as pictures). The four numbers are the desk lamp, the window, the sun through the lattice, and how open the spot is. The shader (`LIGHT`, 11) multiplies them by the lights' colours, so the lamp and day/night still switch and fade, and adds what moves: the TV's glow and the reflections of the window, the TV and the lamp (`mirror()`), which are worked out in place instead of from an environment map.
+Nothing in the room is lit while it runs. **`npm run bake`** takes the finished room out of a headless browser, has Blender work out where every light reaches, bounces and soft shadows included, and writes `assets/room/light.bin` (four numbers for the corners of every shape) and `light.avif` (the same for the wall, the sill and the desk top, which are big and flat, as pictures). The four numbers are the desk lamp, the window, the sun through the lattice, and how open the spot is. The shader (`LIGHT`, 11) multiplies them by the lights' colours, so the lamp and day/night still switch and fade, and adds what moves: the TV's glow and the reflections of the window, the TV and the lamp (`mirror()`), which are worked out in place instead of from an environment map.
 
-- One material does nearly the whole room (`roomMat()`): colour, roughness, metalness, glow and light come with the corners. `add(shape, stdM(…), group, x, y, z)` only notes a part; `settle()` joins an object's parts into one mesh.
-- **If you change or move something, its old light doesn't fit** (a checksum tells) and it gets a rough estimate (`guessLight()`) until the bake is run again. Everything works, only flatter. `BAKE.stale` in the console lists what needs it.
+- **Only corners somebody can see are sent.** The bake keeps all of them in `tools/light-full.bin`; for visitors, a corner that no view ever shows repeats the one before it, which packs to nearly nothing. So after changing a camera view (`HOME`, `VIEWS`), run `node tools/bake.mjs trim` (half a minute, no Blender), or a side that's now in view may be lit wrongly.
+- One material does nearly the whole room (`roomMat()`): colour, roughness, metalness, glow and light come with the corners. `add(shape, stdM(…), group, x, y, z)` only notes a part; `settle()` joins an object's parts into one mesh. The corners of every shape carry the same things in the same form, so the chip gets this one big shader ready once.
+- **If you change or move something, its old light doesn't fit** (a checksum tells) and it gets a rough estimate (`guessLight()`) until the bake is run again. Everything works, only flatter. `BAKE.stale` in the console lists what needs it, and `npm run check` fails until it's done.
+- **The lettering** (tape spines, card, book, plates) is drawn beforehand into one picture by `npm run labels`. `labelTex()` looks a label up by a checksum of its words and drawing code; one that has changed is drawn on the spot instead, which looks the same but takes longer.
 - The film curve, the vignette and the dither are at the end of every shader (`SHOW`), so there's no second pass over the picture.
 
 ## The city (40–45)
@@ -128,7 +133,7 @@ The audio graph:
    gain → bed 0.3 (both ears) ───────────────────────────────────────────────────┴→ shade + away (TV out of frame) ┐
    gain → room (convolver, roomIR) → wet 0.26 ──────────────────────────────────────────────────────────────────────┴→ focus gain (1, 0.58 elsewhere, 0.3 outside) → speakers
 hiss (high-passed noise) → gain ↗
-room ambience (waves wide in stereo, hum, CRT whine, cars passing side to side) → master (ROOM, dipped under the voice) → speakers
+room ambience (waves wide in stereo, hum, CRT whine, cars passing side to side) → master (LOUD, dipped under the voice) → speakers
 ```
 
 The listener rides on the camera (`hearFrom()`), so with headphones the voice comes from the TV's direction. The bed and the room keep the far ear hearing it, as in a real room: with the TV well off to one side it's about 3–5 dB louder on that side, never one-sided. `NARR.tok` makes sure a stale `play()` failure can't override a newer action.
@@ -138,10 +143,10 @@ The listener rides on the camera (`hearFrom()`), so with headphones the voice co
 | Mechanism | Where | What it does |
 | --- | --- | --- |
 | Where it starts | `gpuTier()` (04), `QUALITY` (10) | The graphics chip's name decides how many pixels a frame the room opens with: 9 million on a strong one (that's full resolution nearly everywhere), 3 on a middling one, 1.3 on a weak one. Where the device settled last time beats the guess (`localStorage` `zya-dpr2`). |
-| Automatic sharpness | `adaptRes()` (35) | Measures real frames, and the graphics chip's own time where the browser tells. Slow: fewer pixels. Quick for a while: more, up to the screen's own. A step up that turned out slow becomes the ceiling, so it settles. |
+| Automatic sharpness | `adaptRes()`, `timeGPU()` (35) | Goes by how long the graphics chip works on a frame: its own clock where the browser passes it on, else a fence. Behind: fewer pixels. Done early: more, up to the screen's own. A step up that turned out too much becomes the ceiling, so it settles. **How often frames come is no measure:** a phone or laptop that's saving its battery gets 30 a second however little there is to draw. |
 | Sharp when still | `readCheck()`, `READ`, `restFps()` (35) | Once nothing moves, the picture goes to the screen's own pixels at fewer frames a second. A weak device only gives up pixels while it has to be quick. |
 | The quality button | `resMode` (10, 33) | Auto (the above), HD (every pixel, always) or Light (few pixels, no live city). Remembered in `zya-q`. |
-| One pass | 11 | The room goes straight to the screen: no shadow maps, no lights, no post-processing, 13 shader programs and about 65 draw calls (the old one had 100 programs). The browser's MSAA smooths the edges. |
+| One pass | 11 | The room goes straight to the screen: no shadow maps, no lights, no post-processing, 7 shader programs and about 65 draw calls (the first version had 100 programs). The browser's MSAA smooths the edges. |
 | Pauses | `frame()` | Nothing is drawn in a background tab, behind the text version or behind the résumé viewer. |
 | A lost context | 10 | If the graphics chip gives up, the page reloads a step lower; a second time, the still picture stays. |
 
@@ -165,9 +170,10 @@ Test heavy additions on a real mid-range phone: `?3d` in headless Chrome only pr
 
 - **`rnd()` order:** see "The city". Use a local generator for anything new.
 - **Aviation lights count too:** each light takes one `rnd()` for its blink phase, so adding or removing one reshuffles what's laid out after it in the same file. Move lights, don't add them.
-- **One scope for all scripts:** a top-level name may only be used once across `src/`. `python3 build.py` doesn't catch a clash between two scripts (the second one just doesn't run); `npm run check` does.
+- **One scope for all scripts:** a top-level name may only be used once across `src/`, and not at all if `index.html` puts it on `window` (it would hide that one, silently). `python3 build.py` stops at both, if Node is installed.
+- **A font asked for with `<link rel=preload>` or `document.fonts.load()` before the first paint** makes Chrome hold that paint back for up to a tenth of a second. The pixel font is asked for with a plain `fetch()` instead.
 - **three.js here is a cut-down copy.** `THREE.MeshStandardMaterial` and most of the library aren't in it. Need another class? Add it to `EXPORTS` in `tools/vendor.mjs` and run `npm run vendor`.
-- **The still pictures are pictures of the room.** Move something on the desk, or change a colour, and they no longer match: run `npm run stills` (after `npm run bake`, if shapes moved), or visitors see a jump when the room fades in, and the hot spots are off.
+- **The still pictures are pictures of the room.** Move something on the desk, or change a colour, and they no longer match: run `npm run stills` (after `npm run bake`, if shapes moved, and `npm run labels`, if lettering changed), or visitors see a jump when the room fades in, and the hot spots are off.
 - **Layers far away flicker.** The depth buffer can't separate surfaces closer than about 10 cm at 300 m, or about 1 m at 1 km (near plane 5 cm, 24-bit depth on most GPUs). Keep layered outside parts well apart, or give the front one `polygonOffset`. The billboard's screen does both. The headless test renderer is more precise than real GPUs, so this flicker won't show in screenshots.
 - **New outside objects need day values** (`dayCol` / `dayNum`, or the `day` uniform), or they stay night-coloured in daylight.
 - **The panel's close animation:** the window view's small card (`.mini`) slides out to the side. Don't remove `#panel:not(.open){visibility:hidden}`, or closed cards can stay on screen.

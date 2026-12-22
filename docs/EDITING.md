@@ -4,10 +4,11 @@ Work with `python3 dev.py` running and the site open at http://localhost:8000. S
 
 **If you changed how the room looks** (moved an object, a colour, a label, a new thing on the desk), also run, in this order:
 ```bash
-npm run bake      # the light in the room, worked out again (needs Blender; about 6 minutes, `-- quick` for a rough one in under a minute)
-npm run stills    # the pictures of the room that visitors see while it loads (about a minute and a half)
+npm run labels    # if words written on an object changed: all the lettering, in one picture
+npm run bake      # if a shape moved or changed: the light in the room, worked out again (needs Blender; about 6 minutes, `-- quick` for a rough one in under a minute)
+npm run stills    # always: the pictures of the room that visitors see while it loads (about a minute and a half)
 ```
-Without the first, what moved is lit flatly. Without the second, visitors see the old room for a moment before the new one fades in. Words in the panels need neither.
+Without the first, that label is drawn in the visitor's browser, which takes a little longer. Without the second, what moved is lit flatly (`npm run check` says so). Without the third, visitors see the old room for a moment before the new one fades in. Words in the panels need none of them. `labels` and `stills` need a Chrome and Python with Pillow 11.3 or newer.
 
 Most text lives in `src/01-content.js`. The 3D panels and the text version are both generated from it, so you change things once. The site is also in Arabic: the same content in Arabic is in `src/01a-arabic.js`, and the interface's words (buttons, hints, labels) in both languages are in `src/01b-interface.js`. When you change a line in English, change its Arabic too (see 13).
 
@@ -20,7 +21,7 @@ Most text lives in `src/01-content.js`. The 3D panels and the text version are b
 - `LINKS`: the buttons in About, Contact and the text version: `[label, url, small note]`.
 
 A few objects draw their own text, and need changing there too:
-- **The business cards** (name, role, email, GitHub): search `src/21-desk-objects.js` for `business cards`.
+- **The business cards** (name, role, email, GitHub): search `src/21-desk-objects.js` for `business cards`, then `npm run labels` and `npm run stills`. The same goes for the tapes' spines and the plates on the trophies.
 - **The résumé page** under the lamp is the real PDF (see below); the stand-in drawn in `resume folder` (`src/21-desk-objects.js`) only shows until the pictures load.
 - **The CRT's home screen**: `drawScreen()` in `src/20-crt-tapes.js`. It's in the still pictures too, so run `npm run stills` after changing it.
 
@@ -117,7 +118,9 @@ sardi: { ch: '08', title: 'Sardi', ar: 'سردي', sub: 'BOOKS, NARRATED IN ARAB
    - `dir`: where the camera sits relative to the object;
    - `fill`: how much of the free screen it takes;
    - `local: true`: turns `dir` with the object.
-4. `npm run bake`, then `npm run stills` (see the top): its light and shadow, and its place in the opening picture.
+
+   After changing the view of something that was there already, run `node tools/bake.mjs trim` (half a minute, no Blender): the light is only kept for corners that some view shows.
+4. `npm run labels`, `npm run bake`, `npm run stills` (see the top): its lettering, its light and shadow, and its place in the opening picture.
 5. Check it in both light and dark, on a phone-sized window, and with `npm run check`.
 
 ## 7. The diplomas
@@ -149,9 +152,9 @@ They're pictures, drawn once by `tools/diplomas.mjs` (`DIPS` there: degree names
 ## 9. Sound
 
 - **Room level:** in `src/32-lamp-daynight-sound.js`:
-  - `ROOM` is the normal level;
-  - `ROOM_UNDER` is the level while a tape talks;
-  - `ROOM_OUT` is the level while you look outside.
+  - `LOUD` is the normal level;
+  - `LOUD_UNDER` is the level while a tape talks;
+  - `LOUD_OUT` is the level while you look outside.
 
   The ingredients (waves, hum, cars) are in `ensureAudio()`.
 - **The voice:** `narrFocus()` in `src/33-deck.js` sets how loud it is when you look elsewhere (0.58) or outside (0.3, plus a muffling filter).
@@ -180,8 +183,9 @@ A rooftop LED billboard over the old town, seen from the window view. It cycles 
 ## 12b. Loading, and three.js
 
 What loads when is described at the top of `docs/ARCHITECTURE.md`. To keep it quick:
-- **What counts is what comes before the picture:** `index.html` with `src/site.css` inside, `page.js` (`src/0*.js`), one font and the still picture, about 95 KB together. `python3 build.py` prints the sizes. Keep new code for the room in `1*` and up, and big pictures out of `assets/room/` unless they're needed at the start (`itex(name, { later: true })`).
-- **How sharp the room starts on which device:** `gpuTier()` in `src/04-boot.js` sorts graphics chips by name, and `QUALITY` in `src/10-renderer.js` says how many million pixels each sort starts with. From there it measures and adjusts itself.
+- **What counts is what comes before the picture:** `index.html` with `src/site.css` inside, `page.js` (`src/0*.js`), one font and the still picture, about 105 KB together. `python3 build.py` prints the sizes. Keep new code for the room in `1*` and up.
+- **Then what comes before the live room,** about 330 KB. A picture that's part of the opening view goes in the list `ROOM.first` in `index.html`, so it's asked for in the first round. One that isn't should wait: `itex(name, { later: true })`.
+- **How sharp the room starts on which device:** `gpuTier()` in `src/04-boot.js` sorts graphics chips by name, and `QUALITY` in `src/10-renderer.js` says how many million pixels each sort starts with. From there it goes by how busy the chip is and adjusts itself (`adaptRes()`, `src/35-loop-boot.js`).
 - **Updating three.js:** `npm install three@<version>`, `npm run vendor`, then `npm run check`. If you need another part of three.js, add its name to `EXPORTS` in `tools/vendor.mjs` first.
 
 ## 13. Arabic
