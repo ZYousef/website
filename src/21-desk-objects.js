@@ -73,7 +73,7 @@ const arT = (g, t, x, y, font, color, align = 'right') => { g.font = font; g.fil
 const rr = (g, x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, Math.max(w, 1), h, Math.min(r, w / 2, h / 2)); g.fillStyle = fill; g.fill(); };
 const homeMax = () => PIMG.home ? PIMG.home.height - (1300 - STATUS) + 60 : 0;
 function drawPhone() {
-  const g = phoneCanvas.getContext('2d'), W = 600, H = 1300; PH.dirty = false;
+  const g = pen(phoneCanvas), W = 600, H = 1300; PH.dirty = false;
   g.fillStyle = SU.bg; g.fillRect(0, 0, W, H);
   if (PH.page === 'home' && PIMG.home) {
     g.drawImage(PIMG.home, 0, PH.scroll, W, H - STATUS, 0, STATUS, W, H - STATUS);

@@ -44,6 +44,14 @@ const STUBS = {
   'shaders/ShaderLib.js': `export const ShaderLib = {};`,
   'shaders/UniformsLib.js': `export const UniformsLib = {};`,
 };
+// Small changes to three's own code: [file, what it says, what it should say]. three.js makes a new shader program for a material
+// that's see-through or seen from both sides, although only its own materials care; the room's few shaders do the same either way,
+// and every program less is time the graphics chip doesn't need before the room can show.
+const PATCHES = [
+  ['webgl/WebGLPrograms.js', 'opaque: material.transparent === false && material.blending === NormalBlending && material.alphaToCoverage === false,', 'opaque: false,'],
+  ['webgl/WebGLPrograms.js', 'doubleSided: material.side === DoubleSide,', 'doubleSided: false,'],
+  ['webgl/WebGLPrograms.js', 'flipSided: material.side === BackSide,', 'flipSided: false,'],
+];
 const CHUNKS = ['common', 'tonemapping_pars_fragment', 'tonemapping_fragment', 'colorspace_pars_fragment', 'colorspace_fragment']; // the shader snippets still used by name
 const glsl = s => s.replace(/\/\* glsl \*\/\s*`(.*?)`/sg, (_, p) => JSON.stringify(p.trim().replace(/\r/g, '').replace(/[ \t]*\/\/.*\n/g, '\n').replace(/[ \t]*\/\*[\s\S]*?\*\//g, '').replace(/\n{2,}/g, '\n')));
 const slim = {
@@ -53,7 +61,8 @@ const slim = {
       const rel = a.path.split('three/src/renderers/')[1] || ''; const at = path.dirname(a.path);
       if (STUBS[rel]) return { contents: STUBS[rel], loader: 'js', resolveDir: at };
       if (rel === 'shaders/ShaderChunk.js') return { contents: CHUNKS.map(c => `import ${c} from './ShaderChunk/${c}.glsl.js';`).join('\n') + `\nexport const ShaderChunk = { ${CHUNKS.join(', ')} };`, loader: 'js', resolveDir: at };
-      const js = fs.readFileSync(a.path, 'utf8'); return { contents: a.path.endsWith('.glsl.js') ? glsl(js) : js, loader: 'js', resolveDir: at };
+      let js = fs.readFileSync(a.path, 'utf8'); for (const [f, from, to] of PATCHES) if (f === rel) { if (!js.includes(from)) throw new Error(`three.js changed ${f}, check PATCHES: ${from}`); js = js.replace(from, to); }
+      return { contents: a.path.endsWith('.glsl.js') ? glsl(js) : js, loader: 'js', resolveDir: at };
     });
   },
 };

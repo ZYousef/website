@@ -5,7 +5,7 @@
 const INK = '#14161a', black = stdM(INK, .45), brass = stdM('#c79a4a', .3, 1), steelM = stdM('#a9aeb4', .28, 1);
 // The TV is a teletext set: every section of the site is a page with a number, in teletext's eight colours, and the four tapes
 // play over it. It's drawn on a canvas (1024 × 768) in Handjet, whose letters are made of the same square dots.
-const scr = document.createElement('canvas'); scr.width = 1024; scr.height = 768; const sg = scr.getContext('2d', { alpha: false });
+const scr = document.createElement('canvas'); scr.width = 1024; scr.height = 768; const sg = pen(scr);
 const scrTex = texOf(scr), noiseU = { value: 0 }, shutU = { value: 0 }; // shut: 0 on, 1 off
 const TT = { bg: '#070a18', blue: '#1b35d6', red: '#ff4a3d', green: '#35d267', yellow: '#ffd91f', cyan: '#3fdcff', white: '#f3f6ff', dim: '#8d9bd0' }, FAST = [TT.red, TT.green, TT.yellow, TT.cyan];
 let screenState = { mode: 'play', id: 'home' };
@@ -28,8 +28,9 @@ function skyline(g, y, W) { // Jeddah in teletext blocks: the towers, the tall o
   g.fillStyle = TT.blue; H.forEach((h, i) => px(i * 2, h, i % 5 ? 2 : 1)); g.fillStyle = TT.yellow; for (let i = 0; i < 46; i++) { const c = (i * 7) % 32, h = H[c]; if (h > 2) g.fillRect(c * 2 * u + (i % 3) * 7 + 5, y - ((i * 5) % (h - 1) + 1) * u, 5, 6); }
   g.fillStyle = TT.cyan; px(42, 10); px(43, 7); px(41, 7); g.fillStyle = TT.white; px(52, 9, 1); px(51, 7, 1); px(53, 5, 2); px(50, 4, 1); g.fillStyle = '#1b35d6'; for (let i = 0; i < 64; i += 1) if (i % 3) g.fillRect(i * u, y + 8 + (i % 2) * 8, u - 3, 5);
 }
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function pageHead(g, W, code) { // the top line of a teletext page: number, service, date and clock
-  const d = new Date(), z = { timeZone: 'Asia/Riyadh' }, day = d.toLocaleDateString('en-GB', { ...z, weekday: 'short', day: '2-digit', month: 'short' }).replace(',', ''), t = d.toLocaleTimeString('en-GB', { ...z, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const d = new Date(Date.now() + 3 * 36e5), n = v => String(v).padStart(2, '0'), day = `${DAYS[d.getUTCDay()]} ${n(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]}`, t = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map(n).join(':'); // (Jeddah is at UTC+3 all year)
   txt(g, code, 60, 88, HJ(54, 500), TT.white); txt(g, 'ZYATEXT', 60 + g.measureText(code).width + 34, 88, HJ(54, 700), TT.yellow); if (!window.NOCLOCK) txt(g, `${day}  ${t}`, W - 60, 88, HJ(54, 500), TT.white, { align: 'right' }); // (the still pictures show no time: tools/stills.mjs)
 }
 function fastext(g, W, y = 724) { // the four coloured keys along the bottom, as on the page's own bar
@@ -107,25 +108,28 @@ part(() => { // the Linux box under the TV, with the tape deck's slot
   pickable('linuxbox', 'skills'); pickable('slot', () => deckSlot());
 });
 const hitBox = (g, w, h, d, x, y, z) => { const m = add(new THREE.BoxGeometry(w, h, d), HOLD, g, x, y, z); m.visible = false; return m; }; // unseen, for the pointer only
+// the tube itself: a bulging glass with the picture, its scan lines and glow, and the room's reflection
+const TVM = new THREE.ShaderMaterial({ uniforms: { ...U, map: { value: scrTex }, noiseAmt: noiseU, shut: shutU },
+  vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: SHOW + LIGHT + `uniform sampler2D map; uniform float noiseAmt,shut; varying vec2 vUv; varying vec3 vP;
+    vec2 cv(vec2 u){ u=u*2.-1.; vec2 o=abs(u.yx)/vec2(5.5,4.5); u+=u*o*o; return u*.5+.5; }
+    void main(){ vec2 uv=cv(vUv), e=min(uv,1.-uv)*vec2(1.333,1.); float edge=smoothstep(0.,.012,min(e.x,e.y)-.022+.022*smoothstep(.0,1.,length(max(vec2(.03)-e,0.))/.03)*-1.+.022);
+      vec3 V=normalize(cameraPosition-vP), N=normalize(vec3((vUv-.5)*vec2(.26,.22),1.)), c=vec3(0.);
+      vec2 u=uv; if(shut>0.) u=(uv-.5)/vec2(1.-smoothstep(.45,.9,shut)*.996,1.-smoothstep(0.,.5,shut)*.994)+.5; // the picture folds into a line, then a dot
+      if(shut<.97&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){
+        float wob=sin(u.y*30.+uTime*3.)*.0005; vec2 o=vec2(.0011,0.); c=vec3(TEX(map,u+o+vec2(wob,0.)).r,TEX(map,u+vec2(wob,0.)).g,TEX(map,u-o+vec2(wob,0.)).b); vec2 d=vec2(u.x,1.-u.y);
+        c+=(textureLod(map,d,3.5).rgb*.30+textureLod(map,d,5.5).rgb*.30); float px=fwidth(u.y)*230.; c*=1.-.22*(1.-smoothstep(.25,.7,px))*(.5+.5*sin(u.y*230.*6.28318)); // the glow round bright letters, and the scan lines (once you're close enough to see them)
+        c*=.95+.05*smoothstep(0.,.02,abs(fract(u.y-uTime*.07)-.5)); float n=hash1(floor(u*vec2(320.,240.))+fract(uTime*13.)*97.); c=mix(c,vec3(n*.8),noiseAmt)+(n-.5)*.004;
+        c=mix(c,vec3(.7+.3*c.g),smoothstep(.05,.5,shut))*(1.+smoothstep(.1,.6,shut)*2.5)*uCrt; }
+      c*=edge*mix(.62,1.,smoothstep(0.,.10,min(e.x,e.y))); vec3 R=reflect(-V,N); float f=.03+.5*pow(1.-max(0.,dot(N,V)),5.);
+      gl_FragColor=show(c*mix(2.9,3.6,uDay)+vec3(.012,.013,.017)+mirror(vP,R,.16)*f*edge,1.); }` });
+early(TVM);
 part(() => {
   const crt = group('crt'), ivory = stdM('#d9ccb0', .4), dark = stdM('#17181b', .42); crt.position.set(0, D + .06, -.2);
   add(RB(.44, .37, .32, .032, 4, .05), ivory, crt, 0, .185, .02); add(RB(.35, .29, .2, .04, 3, .06), stdM('#c4b698', .5), crt, 0, .195, -.2);
   add(RB(.366, .284, .02, .016, 3, .05), dark, crt, 0, .2155, .1722); // the dark mask round the tube
   const sgeo = new THREE.PlaneGeometry(.315, .236, 24, 18), sp = sgeo.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i) / .1575, y = sp.getY(i) / .118; sp.setZ(i, .012 * (1 - x * x * .5 - y * y * .5)); }
-  const screen = new THREE.Mesh(sgeo, new THREE.ShaderMaterial({ uniforms: { ...U, map: { value: scrTex }, noiseAmt: noiseU, shut: shutU },
-    vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: SHOW + LIGHT + `uniform sampler2D map; uniform float noiseAmt,shut; varying vec2 vUv; varying vec3 vP;
-      vec2 cv(vec2 u){ u=u*2.-1.; vec2 o=abs(u.yx)/vec2(5.5,4.5); u+=u*o*o; return u*.5+.5; }
-      void main(){ vec2 uv=cv(vUv), e=min(uv,1.-uv)*vec2(1.333,1.); float edge=smoothstep(0.,.012,min(e.x,e.y)-.022+.022*smoothstep(.0,1.,length(max(vec2(.03)-e,0.))/.03)*-1.+.022);
-        vec3 V=normalize(cameraPosition-vP), N=normalize(vec3((vUv-.5)*vec2(.26,.22),1.)), c=vec3(0.);
-        vec2 u=uv; if(shut>0.) u=(uv-.5)/vec2(1.-smoothstep(.45,.9,shut)*.996,1.-smoothstep(0.,.5,shut)*.994)+.5; // the picture folds into a line, then a dot
-        if(shut<.97&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){
-          float wob=sin(u.y*30.+uTime*3.)*.0005; vec2 o=vec2(.0011,0.); c=vec3(texture2D(map,u+o+vec2(wob,0.)).r,texture2D(map,u+vec2(wob,0.)).g,texture2D(map,u-o+vec2(wob,0.)).b);
-          c+=(textureLod(map,u,3.5).rgb*.30+textureLod(map,u,5.5).rgb*.30); float px=fwidth(u.y)*230.; c*=1.-.22*(1.-smoothstep(.25,.7,px))*(.5+.5*sin(u.y*230.*6.28318)); // the glow round bright letters, and the scan lines (once you're close enough to see them)
-          c*=.95+.05*smoothstep(0.,.02,abs(fract(u.y-uTime*.07)-.5)); float n=hash1(floor(u*vec2(320.,240.))+fract(uTime*13.)*97.); c=mix(c,vec3(n*.8),noiseAmt)+(n-.5)*.004;
-          c=mix(c,vec3(.7+.3*c.g),smoothstep(.05,.5,shut))*(1.+smoothstep(.1,.6,shut)*2.5)*uCrt; }
-        c*=edge*mix(.62,1.,smoothstep(0.,.10,min(e.x,e.y))); vec3 R=reflect(-V,N); float f=.03+.5*pow(1.-max(0.,dot(N,V)),5.);
-        gl_FragColor=show(c*mix(2.9,3.6,uDay)+vec3(.012,.013,.017)+mirror(vP,R,.16)*f*edge,1.); }` }));
+  const screen = new THREE.Mesh(sgeo, TVM);
   screen.position.set(0, .215, .183); crt.add(screen); OBJ.crtScreen = screen;
   // under the tube: the speaker, the four coloured keys (they work: the same as the keys along the bottom of the page), two knobs and the power button
   for (let i = 0; i < 15; i++) add(BX(.0032, .030, .004, 1), dark, crt, -.188 + i * .0085, .037, .1795);

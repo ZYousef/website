@@ -7,7 +7,7 @@
 // there are no shadow maps, no light passes and no post-processing, and the browser smooths the edges (MSAA) by itself.
 const renderer = new THREE.WebGLRenderer({ canvas: GPU.canvas, context: GPU.gl, alpha: false, stencil: false });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; // (the shaders write the finished colour)
-renderer.setClearColor(0x05070c, 1); renderer.info.autoReset = false;
+renderer.setClearColor(0x05070c, 1); renderer.info.autoReset = false; renderer.debug.checkShaderErrors = FORCE3D; // (asking for a shader's error log makes the page wait for it: only the tools do, with ?3d)
 // How sharp. Each kind of GPU starts at what it can afford (QUALITY: millions of pixels a frame), so a good one opens at the
 // screen's full resolution and a weak one opens light. While it runs, frame times move it up or down (adaptRes, 35), and where
 // it settles is remembered for this device. The quality button overrides that: HD = every pixel of the screen, Light = few.
@@ -40,30 +40,52 @@ const dayCol = (color, day) => { const n = color.clone(), d = new THREE.Color(da
 const dayNum = (obj, key, day) => { const n = obj[key]; DAYFX.push(k => { obj[key] = n + (day - n) * k; }); };
 
 /* ───────────────────────── building in slices ───────────────────────── */
-// Everything in the room is made in small steps (part), run one after another with a breather for the page whenever a slice has
-// taken a few milliseconds (runParts, called by the boot in 35 and for the city). So the page never freezes while it's built.
+// Everything in the room is made in small steps (part), run one after another (runParts, called by the boot in 35 and for the
+// city). The page gets a breather after every slice, or at once when somebody has tapped something, so it never feels stuck.
 // The steps run in the order they're written: rnd() is one shared sequence, and the skyline depends on it.
 const PARTS = []; const part = f => PARTS.push(f);
-const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
-async function runParts(slice = 7) {
-  let t = performance.now();
-  while (PARTS.length) { PARTS.shift()(); if (performance.now() - t > slice) { await breathe(); t = performance.now(); } }
+const breathe = () => window.scheduler?.yield ? scheduler.yield() : new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+const tapped = () => navigator.scheduling?.isInputPending?.() ?? false;
+async function runParts(slice = 40) {
+  const todo = PARTS.splice(0); let t = performance.now();
+  while (todo.length) { todo.shift()(); specks(); if (performance.now() - t > slice || tapped()) { await breathe(); t = performance.now(); } }
+}
+
+// The graphics chip needs a while to get a shader ready, and a while again for the first thing drawn with it. Both can go on
+// while the room is still being built: early() sends a material's shader off the moment it exists and, once it's ready, draws a
+// speck with it, behind the still picture. geo: a shape of the kind the material will be used on (what its corners carry counts,
+// not what it looks like).
+const speck = kinds => { const g = new THREE.BufferGeometry(); for (const [k, [size, A = Float32Array]] of Object.entries(kinds)) g.setAttribute(k, new THREE.BufferAttribute(new A(size * 3), size, A !== Float32Array)); return g; };
+const SPECK = speck({ position: [3], normal: [3], uv: [2], aC: [4, Uint8Array], aS: [4, Uint8Array], aL: [4, Uint8Array] });
+const EARLY = [], programOf = mat => renderer.properties.get(mat).currentProgram;
+function early(mat, ...geos) {
+  const s = new THREE.Scene(); for (const g of geos.length ? geos : [SPECK]) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; s.add(m); }
+  renderer.compile(s, camera); EARLY.push([mat, s]);
+}
+function specks() { // (between the steps of building) once they're all ready: first ask what each one needs to be fed, as that waits for the chip, then draw
+  if (!EARLY.length || !EARLY.every(([m]) => programOf(m).isReady())) return; const go = EARLY.splice(0);
+  for (const [m] of go) { programOf(m).getUniforms(); programOf(m).getAttributes(); } for (const [, s] of go) renderer.render(s, camera);
 }
 
 /* ───────────────────────── textures ───────────────────────── */
+// Pictures and canvases go to the graphics chip as they are, top row first (turning them over would cost time on the page's
+// thread), so shaders read them with TEX() (11), which counts from the top.
+const TEXS = []; // every texture there is when the room starts (35 sends them over one by one)
 function texOf(img, { srgb = true, rep = null } = {}) {
-  const t = new THREE.Texture(img); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+  const t = new THREE.Texture(img); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.flipY = false; TEXS.push(t);
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   if (img) t.needsUpdate = true; return t;
 }
-function ctex(w, h, draw, o) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return texOf(c, o); }
-// a picture file from assets/ (its URL comes from asset(), 00; for one in room/, without the .avif or .webp): the texture is there
-// at once and fills in when the file arrives
+const pen = c => c.getContext('2d', { willReadFrequently: true }); // (makes the browser draw it with the processor: the graphics chip has its hands full with shaders while the room is built, and drawing through it would mean waiting for them)
+function ctex(w, h, draw, o) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(pen(c), w, h); return texOf(c, o); }
+// a picture file from assets/ (for one in room/, its name without the .avif or .webp): the texture is there at once and fills in
+// when the file arrives
 const LOADS = []; // what the first view needs before it can be shown (35 waits for these)
 function itex(name, o = {}) {
-  const t = texOf(null, o), im = new Image(); im.decoding = 'async'; im.src = name.startsWith('room/') ? (warmUp(), roomPic(name.slice(5))) : asset(name);
-  const p = im.decode().then(() => { t.image = im; t.needsUpdate = true; o.then?.(im); }).catch(() => { }); if (!o.later) LOADS.push(p);
-  return t;
+  warmUp(); const t = texOf(null, o), p = (name.startsWith('room/') ? roomImg(name.slice(5)) : bitmap(asset(name))).then(im => {
+    t.image = im; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; o.then?.(im); // (once the graphics chip has it, the copy here can go)
+  }).catch(() => { });
+  if (!o.later) LOADS.push(p); return t;
 }
 function labelTex(w, h, bg, lines, { font = '600 64px "IBM Plex Sans"', color = '#111', align = 'left', pad = 24 } = {}) {
   return ctex(w, h, g => {

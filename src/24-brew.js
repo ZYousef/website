@@ -11,16 +11,16 @@ function drawLed(txt, col = '#ffad5c') {
   tex.needsUpdate = true;
 }
 // Points of light that aren't lit: the Bluetooth hop and the steam. Each has a place, a size in metres and a strength.
-function dots(n, color, soft) {
+function dots(n, color, soft = 0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('sz', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('al', new THREE.BufferAttribute(new Float32Array(n), 1));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...U, c: { value: new THREE.Color(...color) }, k: ptScaleU }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...U, c: { value: new THREE.Color(...color) }, k: ptScaleU, soft: { value: soft } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
     vertexShader: 'attribute float sz,al; uniform float k; varying float vA; void main(){ vA=al; vec4 p=modelViewMatrix*vec4(position,1.); gl_PointSize=sz*k/-p.z; gl_Position=projectionMatrix*p; }',
-    fragmentShader: `uniform vec3 c; varying float vA; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=max(0.,1.-dot(q,q)); gl_FragColor=vec4(c*vA*${soft ? 'r*r' : '(r*r*.35+pow(r,8.)*.9)'},1.); }` }));
+    fragmentShader: 'uniform vec3 c; uniform float soft; varying float vA; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=max(0.,1.-dot(q,q)); gl_FragColor=vec4(c*vA*mix(r*r*.35+pow(r,8.)*.9,r*r,soft),1.); }' }));
   m.frustumCulled = false; m.renderOrder = 61; m.visible = false; return m;
 }
 const ptScaleU = { value: 800 }, BT = { n: 44, curve: null, pts: null }; let steam = null; // (ptScaleU: pixels per metre at 1 m, set by frame(), 35)
 part(() => {
-  drawLed('93°'); scene.add(BT.pts = dots(BT.n + 40, [.35, .7, 1])); steam = dots(9, [.34, .32, .30], true); OBJ.xbloom.add(steam); drawPhone(); drawScreen();
+  drawLed('93°'); BT.pts = dots(BT.n + 40, [.35, .7, 1]); steam = dots(9, [.34, .32, .30], 1); // (35 puts them in the room once it's up)
 });
 function buildArc() {
   OBJ.phone.updateWorldMatrix(true, true); OBJ.xbloom.updateWorldMatrix(true, true);

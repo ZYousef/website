@@ -18,6 +18,7 @@ const U = { uTime: timeU, uEye: eyeU, uDay: dayU, uRes: resU, uLamp: LAMP.on, uC
 // What every shader shares: the film curve (AgX with a little punch), a soft vignette, and a dither so dark gradients don't band.
 // show() takes linear light and returns the pixel; every fragment shader in src/ ends with it.
 const SHOW = `
+#define TEX(t,p) texture2D(t,vec2((p).x,1.-(p).y))
 uniform float uTime,uDay,uEye; uniform vec2 uRes;
 float hash1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 film(vec3 c){
@@ -83,29 +84,31 @@ attribute vec4 aC,aS,aL; varying vec3 vP,vN; varying vec4 vC,vL; varying vec2 vS
 void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vC=vec4(aC.rgb*aC.rgb,aC.a); vS=aS.xy; vL=aL; vUv=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = `
 varying vec3 vP,vN; varying vec4 vC,vL; varying vec2 vS,vUv;
-#ifdef MAP
-uniform sampler2D map;
-#endif
-#ifdef GLOW
-uniform sampler2D emap; uniform float eK;
-#endif
+uniform sampler2D map,emap; uniform float kind,mK,eK; uniform vec4 uT[4],uAt; uniform vec3 uTint;
 void main(){
-  vec3 N=normalize(vN), V=normalize(cameraPosition-vP), alb=vC.rgb; float a=1.;
-#ifdef TWOSIDED
-  if(!gl_FrontFacing) N=-N;
-#endif
-#ifdef MAP
-  vec4 t=texture2D(map,vUv); alb*=t.rgb; a=t.a;
-#endif
-  vec3 c=lit(vP,N,V,alb,vS.x,vS.y,vL)+vC.rgb*vC.a*vC.a*40.;
-#ifdef GLOW
-  c+=texture2D(emap,vUv).rgb*eK;
-#endif
-  gl_FragColor=show(c,a);
+  vec3 N=normalize(vN), V=normalize(cameraPosition-vP), alb=vC.rgb, own=vec3(0.); vec4 L=vL; float r=vS.x, a=1.;
+  if(kind<.5){ // an object: the corners' colour, under a picture (map) and with one that glows by itself (emap) if it has them
+    vec4 t=TEX(map,vUv); alb*=mix(vec3(1.),t.rgb,mK); a=mix(1.,t.a,mK); own=vC.rgb*vC.a*vC.a*40.+TEX(emap,vUv).rgb*eK;
+  } else if(kind<2.5){ // the walnut and the limewash: a picture of the surface laid over it by position, and its light from another
+    vec2 p=kind<1.5?vP.xz:vP.xy;
+    if(kind<1.5){ vec3 w=TEX(map,vec2(p.x/2.4+.5,p.y/.95+.574)).rgb; alb=w*uTint; r=mix(.30,.46,w.r*1.6); }
+    else alb=uTint*(1.+(TEX(map,p*.43+.13).r-.5)*.42+(TEX(map,p.yx*1.31).r-.5)*.2+(TEX(map,p*4.1).r-.5)*.16);
+    if(uT[0].z>0.){ vec2 q=clamp((p-uAt.xy)/uAt.zw,.002,.998); vec4 l=vec4(TEX(emap,uT[0].xy+q*uT[0].zw).r,TEX(emap,uT[1].xy+q*uT[1].zw).r,TEX(emap,uT[2].xy+q*uT[2].zw).r,TEX(emap,uT[3].xy+q*uT[3].zw).r);
+      if(max(vN.y,vN.z)>=.93) L=l; } // (the rounded edges keep the light of their corners)
+  } else { // the roshan lattice: turned spindles on a grid, drawn here so they stay crisp from across the room and up close
+    vec2 p=vec2(vP.x,vP.y-1.805)/.0262, g=fract(p)-.5, c=abs(g); float px=max(fwidth(p.x),.002), knob=length(g)-.27, rod=min(c.x,c.y)-.085-.05*cos(max(c.x,c.y)*12.6), s=min(knob,rod);
+    N=normalize(vec3(knob<rod?g*2.6:(c.x<c.y?vec2(g.x*9.,0.):vec2(0.,g.y*9.)),1.)); alb*=.55+.45*smoothstep(0.,-.12,s); a=1.-smoothstep(-px*.5,px*.5+.01,s);
+  }
+  gl_FragColor=show(lit(vP,N,V,alb,r,vS.y,L)+own,a);
 }`;
-// The one opaque material: colour, roughness and light come with the vertices, so everything plain in the room shares it.
-const roomMat = (defines = {}, uniforms = {}, o = {}) => new THREE.ShaderMaterial({ defines, uniforms: { ...U, ...uniforms }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FRAG, ...o });
+// The one material of everything in the room that's lit, so the graphics chip has a single big shader to get ready: colour,
+// roughness and light come with the corners. k: what an object adds to that (map, emap, eK: how bright), or, for the few big
+// surfaces (12), which kind it is and the rest of the numbers above.
+const NO_TILES = [0, 1, 2, 3].map(() => new THREE.Vector4());
+const roomMat = (k = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, kind: { value: k.kind ?? 0 }, map: { value: k.map ?? null }, mK: { value: k.map ? 1 : 0 }, emap: { value: k.emap ?? null }, eK: { value: k.emap ? k.eK ?? 1 : 0 },
+  uT: { value: k.tiles ?? NO_TILES }, uAt: { value: new THREE.Vector4(...k.at ?? []) }, uTint: { value: new THREE.Color(...k.tint ?? [1, 1, 1]) } }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FRAG, ...o });
 const PLAIN = roomMat(), HOLD = PLAIN; // (HOLD: what a part wears until settle() dresses it)
+early(PLAIN, SPECK, speck({ position: [3], normal: [4, Int8Array], aC: [4, Uint8Array], aS: [4, Uint8Array], aL: [4, Uint8Array] })); // (single things, and the joined meshes settle() makes)
 // a flat colour that isn't lit (LEDs, the bulb); m.color is its colour, brighter than 1 allowed
 function flatM(color, o = {}) {
   const c = new THREE.Color(...[].concat(color)), m = new THREE.ShaderMaterial({ uniforms: { ...U, c: { value: c }, a: { value: o.opacity ?? 1 } }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -114,25 +117,27 @@ function flatM(color, o = {}) {
 }
 // Clear things (the carafe, the glass over the diplomas, the TV's front): nothing but their reflections, laid over what's behind
 function glassM(rough = .1, tint = .05, o = {}) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, k: { value: 1 }, tint: { value: tint }, rough: { value: rough } }, transparent: true, depthWrite: false, side: o.side ?? THREE.FrontSide,
+  return new THREE.ShaderMaterial({ uniforms: { ...U, k: { value: 1 }, tint: { value: tint }, rough: { value: rough }, boost: { value: o.boost ?? 1 } }, transparent: true, depthWrite: false, side: o.side ?? THREE.FrontSide,
     vertexShader: 'varying vec3 vP,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: SHOW + LIGHT + `varying vec3 vP,vN; uniform float k,tint,rough; void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float f=.04+.96*pow(1.-max(0.,dot(N,V)),5.);
+    fragmentShader: SHOW + LIGHT + `varying vec3 vP,vN; uniform float k,tint,rough,boost; void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float f=.04+.96*pow(1.-max(0.,dot(N,V)),5.);
       vec3 l=uLP-vP; float d2=dot(l,l); l*=inversesqrt(d2); float h=pow(max(0.,dot(N,normalize(l+V))),mix(900.,60.,rough));
-      vec3 c=mirror(vP,R,rough)*f+vec3(1.,.74,.46)*uLamp*h*.6*smoothstep(.45,.75,dot(-l,uLD)); vec4 o=show(c*k*${(o.boost ?? 1).toFixed(2)},1.); float a=clamp(max(o.r,max(o.g,o.b)),0.,1.); gl_FragColor=vec4(o.rgb/max(a,.02),max(a*.92,tint*k)); }` });
+      vec3 c=mirror(vP,R,rough)*f+vec3(1.,.74,.46)*uLamp*h*.6*smoothstep(.45,.75,dot(-l,uLD)); vec4 o=show(c*k*boost,1.); float a=clamp(max(o.r,max(o.g,o.b)),0.,1.); gl_FragColor=vec4(o.rgb/max(a,.02),max(a*.92,tint*k)); }` });
 }
+early(glassM()); early(flatM('#000'));
 
 /* glows: the soft light in the air around the lamp, the TV and the small LEDs (all in one draw) */
 const GLOWS = [], powU = { value: .7 }; // { p: world position, s: size in metres (or [w, h]), c: colour, k: 0 always · 1 with the lamp · 2 with the TV · 3 not by day · 4 the TV's power button, b: [speed, phase, share lit] to blink, z: how far it's pulled towards you }
+const GLOWM = new THREE.ShaderMaterial({ uniforms: { ...U, uPow: powU }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+  vertexShader: `attribute vec2 corner; attribute vec3 size,blink; attribute vec4 col; varying vec2 q; varying vec3 vC; uniform float uLamp,uCrt,uDay,uPow,uTime; void main(){ q=corner; float k=col.w; vC=col.rgb*(k<.5?1.:k<1.5?uLamp:k<2.5?uCrt:k<3.5?1.-uDay:uPow)*mix(1.,.45,uDay);
+    if(blink.x>0.) vC*=sin(uTime*blink.x+blink.y)*.5+.5<blink.z?.18:1.; vec4 p=modelViewMatrix*vec4(position,1.); p.xy+=corner*size.xy; p.z+=size.z; gl_Position=projectionMatrix*p; }`,
+  fragmentShader: `varying vec2 q; varying vec3 vC; void main(){ float r=max(0.,1.-dot(q,q)); gl_FragColor=vec4(clamp(vC*(r*r*r*.55+pow(r,14.)*.45),0.,1.),1.); }` });
+early(GLOWM, speck({ position: [3], corner: [2], size: [3], col: [4], blink: [3] }));
 function glowMesh() {
   const n = GLOWS.length, at = (size, f) => { const a = new Float32Array(n * 4 * size); GLOWS.forEach((g, i) => { for (let k = 0; k < 4; k++) a.set(f(g, k), (i * 4 + k) * size); }); return new THREE.BufferAttribute(a, size); }, idx = [];
   for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx); geo.setAttribute('position', at(3, g => g.p.toArray())); geo.setAttribute('corner', at(2, (g, k) => [k & 1 ? 1 : -1, k & 2 ? 1 : -1]));
   geo.setAttribute('size', at(3, g => [...[].concat(g.s, g.s).slice(0, 2), g.z ?? .05])); geo.setAttribute('col', at(4, g => [...g.c, g.k ?? 0])); geo.setAttribute('blink', at(3, g => g.b ?? [0, 0, 1]));
-  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...U, uPow: powU }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
-    vertexShader: `attribute vec2 corner; attribute vec3 size,blink; attribute vec4 col; varying vec2 q; varying vec3 vC; uniform float uLamp,uCrt,uDay,uPow,uTime; void main(){ q=corner; float k=col.w; vC=col.rgb*(k<.5?1.:k<1.5?uLamp:k<2.5?uCrt:k<3.5?1.-uDay:uPow)*mix(1.,.45,uDay);
-      if(blink.x>0.) vC*=sin(uTime*blink.x+blink.y)*.5+.5<blink.z?.18:1.; vec4 p=modelViewMatrix*vec4(position,1.); p.xy+=corner*size.xy; p.z+=size.z; gl_Position=projectionMatrix*p; }`,
-    fragmentShader: `varying vec2 q; varying vec3 vC; void main(){ float r=max(0.,1.-dot(q,q)); gl_FragColor=vec4(clamp(vC*(r*r*r*.55+pow(r,14.)*.45),0.,1.),1.); }` }));
-  m.frustumCulled = false; m.renderOrder = 60; m.userData.nopick = true; scene.add(m); return m;
+  const m = new THREE.Mesh(geo, GLOWM); m.frustumCulled = false; m.renderOrder = 60; m.userData.nopick = true; scene.add(m); return m;
 }
 
 /* ───────────────────────── shapes ───────────────────────── */
@@ -161,8 +166,8 @@ function two(g) { // both sides of a thin surface (a shade, a paper filter): the
 }
 
 /* ───────────────────────── parts ───────────────────────── */
-// stdM describes a surface: colour, roughness (0 polished to 1 chalky), metalness (0 or 1), and optionally a picture (map), a
-// picture that glows by itself (emissiveMap, with emissiveIntensity) or side: 2 for thin things seen from both sides.
+// stdM describes a surface: colour, roughness (0 polished to 1 chalky), metalness (0 or 1), and optionally a picture (map) or a
+// picture that glows by itself (emissiveMap, with emissiveIntensity). Thin things seen from both sides need two() round their shape.
 // add() puts a shape with such a surface into a group. Plain parts are only notes: once an object is complete, settle() joins
 // them into one mesh per named group, so keep live() around anything that moves or changes by itself.
 const stdM = (color, r = .6, m = 0, o = {}) => ({ c: new THREE.Color(color), r, m, ...o });
@@ -206,7 +211,7 @@ function settle(name) { // join a named group's plain parts, dress the rest, and
   own.forEach((o, k) => {
     const m = o.userData.m, n = o.geometry.attributes.position.count, C = new Uint8Array(n * 4), S = new Uint8Array(n * 4); paint(C, S, 0, n, m);
     o.geometry.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(S, 4, true)); dress(o.geometry, o, `${name}#${k}`);
-    if (m.map || m.emissiveMap || m.side) { const def = {}, un = {}; if (m.map) { def.MAP = 1; un.map = { value: m.map }; } if (m.emissiveMap) { def.GLOW = 1; un.emap = { value: m.emissiveMap }; un.eK = { value: m.emissiveIntensity ?? 1 }; } if (m.side) def.TWOSIDED = 1; o.material = roomMat(def, un, m.side ? { side: THREE.DoubleSide } : {}); }
+    if (m.map || m.emissiveMap) o.material = roomMat({ map: m.map, emap: m.emissiveMap, eK: m.emissiveIntensity });
   });
 }
 function pickables() { // after settling: every mesh answers for the nearest named thing around it that does something

@@ -2,7 +2,7 @@
 // picture, shown once it can move, the live city last.
 // Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── size and sharpness ───────────────────────── */
-function applyRes() { const p = dpr(); renderer.setPixelRatio(p); renderer.setSize(SZ.w, SZ.h, false); resU.value.set(renderer.domElement.width, renderer.domElement.height); }
+function applyRes() { renderer.setDrawingBufferSize(SZ.w, SZ.h, dpr()); resU.value.set(renderer.domElement.width, renderer.domElement.height); }
 function resize() {
   SZ.w = stage.clientWidth; SZ.h = stage.clientHeight; if (!SZ.w || !SZ.h) return; applyRes();
   camera.aspect = aspect(); camera.updateProjectionMatrix(); if (cssR) cssR.setSize(SZ.w, SZ.h);
@@ -87,7 +87,7 @@ const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))])
 const gpuDone = () => new Promise(r => { const s = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl2.flush(); (function poll() { const k = gl2.clientWaitSync(s, 0, 0); if (k === gl2.ALREADY_SIGNALED || k === gl2.CONDITION_SATISFIED || performance.now() - t0 > 4000) { gl2.deleteSync(s); r(); } else setTimeout(poll, 8); })(); });
 async function readBake() { // the light worked out beforehand (tools/bake.py): a line of JSON, then the numbers, gzipped
   try {
-    warmUp(); const r = await WARM.light; if (!r?.ok) return null; let b = await r.arrayBuffer();
+    warmUp(); const r = await WARM.bake; if (!r?.ok) return null; let b = await r.arrayBuffer();
     if (new Uint8Array(b, 0, 2).join() === '31,139') b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const u = new Uint8Array(b), nl = u.indexOf(10), h = JSON.parse(new TextDecoder().decode(u.subarray(0, nl))), n = h.n, src = u.subarray(nl + 1), d = new Uint8Array(n * 4);
     for (let c = 0; c < 4; c++) { let v = 0; const k = 255 / h.s[c]; for (let i = 0, o = c * n; i < n; i++) { v = v + src[o + i] & 255; d[i * 4 + c] = v * k + .5; } } // (each light by itself, as steps from the point before: it packs smaller)
@@ -96,7 +96,7 @@ async function readBake() { // the light worked out beforehand (tools/bake.py): 
 }
 async function buildRoom() {
   const bake = readBake(), fonts = Promise.all((inAr() || langOn() ? ['A', 'ي'] : ['A']).flatMap(c => ['500 40px Handjet', '700 40px Handjet'].map(f => document.fonts.load(f, c))));
-  await within(fonts, 2500); // (every label in the room is drawn with it)
+  await WALLS; await within(fonts, 6000); // (every label in the room is drawn with it)
   await runParts(); roomAt(.72); BAKE = await bake;
   if (BAKE) { lightK.value.fromArray(BAKE.k); if (BAKE.t) BAKE.t.forEach((t, i) => LIGHT_TILES[t[0]][t[1]].fromArray(t.slice(2))); }
   let t = performance.now(); for (const n of [...GROUPS]) { settle(n); if (performance.now() - t > 7) { await breathe(); t = performance.now(); } }
@@ -105,13 +105,14 @@ async function buildRoom() {
 (async () => {
   if (!GPU.gl) return;
   await buildRoom(); applyDay(DAY.v); if (DAY.t) { toggleLamp(true); LAMP.on.value = 0; OBJ.bulb.material.color.setRGB(.55, .5, .45); }
-  await within(Promise.all(LOADS), 4000); drawScreen(); resize(); roomAt(.92);
-  await renderer.compileAsync(scene, camera).catch(() => { });
+  await within(Promise.all(LOADS), 15000); drawScreen(); drawPhone(); resize(); roomAt(.92);
+  const shaders = renderer.compileAsync(scene, camera).catch(() => { }); for (const t of TEXS) if (t.image) { renderer.initTexture(t); await breathe(); } // (one at a time, so the page never stops for long)
+  await shaders;
   if (current && ITEMS[current]) { const id = current; screenState = { mode: 'play', id: id.startsWith('job-') ? 'work' : id }; } // (a link to one thing: straight to it)
   draw(.001, false); await gpuDone(); bootAt = performance.now(); lastAt = bootAt; requestAnimationFrame(frame); roomUp();
   soundUI(); resUI(); if (current) { goTo(current); cam.t = 1; cam.pos.copy(cam.to.pos); cam.tgt.copy(cam.to.tgt); cam.fov = cam.to.fov; } else channel('home');
   const idle = window.requestIdleCallback ?? (f => setTimeout(f, 200));
-  setTimeout(() => idle(() => { loadPhone(); arProbe(); if (GPU.tier !== 'low' && resMode !== 'light') cityNow(); }), 700); // then what isn't needed for the first look: the phone's app, and the live city
+  setTimeout(() => idle(() => { scene.add(BT.pts); OBJ.xbloom.add(steam); for (const m of [BT.pts.material, RIM]) early(m); EARLY.length = 0; loadPhone(); arProbe(); if (GPU.tier !== 'low' && resMode !== 'light') cityNow(); }), 700); // then what isn't needed for the first look: the phone's app, and the live city
   setTimeout(() => idle(() => OBJ.resume?.load()), 5000); // the real résumé pages
 })().catch(e => roomFailed(e.stack || e.message));
 // The city outside is the last thing to arrive. Until it's built, a picture of it stands behind the window (OBJ.pano, 12).

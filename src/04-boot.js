@@ -62,11 +62,13 @@ function gpuStart() { // the canvas and its context, made while the code is stil
 
 /* ───────────────────────── fetching the room ───────────────────────── */
 const ROOM_JS = ['vendor/three-room.min.js', 'base.js', 'desk.js', 'live.js']; // index.html's first script has asked for these already
-const ROOM_PICS = ['walnut', 'lime', 'light', 'diploma-ms', 'diploma-bs'], WARM = {}; // what the code will want as soon as it's here (itex in 10, readBake in 35): asked for ahead of it, once the still picture has arrived
-const roomPic = n => asset(`room/${n}.${WARM.avif ? 'avif' : 'webp'}`); // (every picture for the room comes as both; AVIF is half the size)
+// What the code will want as soon as it's here (itex in 10, readBake in 35) is asked for ahead of it, once the still picture has
+// arrived. The browser unpacks these pictures on a thread of its own (createImageBitmap), so the page doesn't stop for them.
+const WARM = {}, bitmap = url => fetch(url, { priority: 'low' }).then(r => r.ok ? r.blob() : Promise.reject(new Error(url))).then(b => createImageBitmap(b));
+const roomImg = n => WARM[n] ??= (WARM.avif ? bitmap(asset(`room/${n}.avif`)).catch(() => bitmap(asset(`room/${n}.webp`))) : bitmap(asset(`room/${n}.webp`))); // (every picture for the room comes as both; AVIF is half the size)
 function warmUp() {
-  if (WARM.light) return; WARM.avif = /\.avif/.test(still.querySelector('img')?.currentSrc); WARM.light = fetch(asset('room/light.bin')).catch(() => null);
-  WARM.pics = [...ROOM_PICS, `view-${DAY.t ? 'day' : 'night'}`].map(n => { const im = new Image(); im.src = roomPic(n); return im; });
+  if (WARM.bake) return; WARM.avif = /\.avif/.test(still.querySelector('img')?.currentSrc); WARM.bake = fetch(asset('room/light.bin'), { priority: 'low' }).catch(() => null);
+  for (const n of ['walnut', 'lime', 'light', 'diploma-ms', 'diploma-bs', `view-${DAY.t ? 'day' : 'night'}`]) roomImg(n).catch(() => { });
 }
 const loadJS = name => new Promise((ok, no) => { const s = document.createElement('script'); s.src = asset(name); s.async = false; s.onload = () => ok(); s.onerror = () => { s.remove(); no(new Error(name)); }; document.head.append(s); }); // (in order)
 const roomAt = k => $('#load').style.setProperty('--at', k); // the line along the top of the bar, 0 to 1

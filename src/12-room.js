@@ -2,28 +2,12 @@
 // linen curtain and the walnut desk.
 // Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── room ───────────────────────── */
-// The desk top, the wall round the window and the sill are big and flat, so their light comes as pictures (light.webp, a tile per
+// The desk top, the wall round the window and the sill are big and flat, so their light comes as pictures (light.avif, a tile per
 // light) rather than from their corners, together with a picture of the surface: walnut or limewash, mapped by position.
 const woodT = itex('room/walnut', { rep: [1, 1] }), limeT = itex('room/lime', { rep: [1, 1] });
 const lightT = itex('room/light', { srgb: false });
 const LIGHT_TILES = [0, 1, 2].map(() => [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0))); // where in it each surface (wall, sill, desk) finds each light (from light.bin, 35); empty: the corners' own light
-const FLAT = `
-uniform sampler2D tex,lm; uniform vec4 uT[4]; uniform vec4 uAt; uniform vec3 uTint; varying vec3 vP,vN; varying vec4 vC,vL; varying vec2 vS,vUv;
-void main(){
-  vec3 N=normalize(vN), V=normalize(cameraPosition-vP);
-#ifdef WALL
-  vec2 p=vP.xy; float a=texture2D(tex,p*.43+.13).r, b=texture2D(tex,p.yx*1.31).r, f=texture2D(tex,p*4.1).r;
-  float g=(a-.5)*.42+(b-.5)*.2+(f-.5)*.16; vec3 alb=uTint*(1.+g); float r=.93;
-#else
-  vec2 p=vP.xz; vec3 w=texture2D(tex,vec2(p.x/2.4+.5,p.y/.95+.574)).rgb;
-  vec3 alb=w*uTint; float r=mix(.30,.46,w.r*1.6);
-#endif
-  vec2 q=clamp((p-uAt.xy)/uAt.zw,.002,.998); vec4 L=uT[0].z>0.?vec4(texture2D(lm,uT[0].xy+q*uT[0].zw).r,texture2D(lm,uT[1].xy+q*uT[1].zw).r,texture2D(lm,uT[2].xy+q*uT[2].zw).r,texture2D(lm,uT[3].xy+q*uT[3].zw).r):vL;
-  if(max(vN.y,vN.z)<.93) L=vL; // (the rounded edges keep the light of their corners)
-  gl_FragColor=show(lit(vP,N,V,alb,r,0.,L),1.);
-}`;
-const flatU = (tex, tint, at, k) => ({ tex: { value: tex }, lm: { value: lightT }, uT: { value: LIGHT_TILES[k] }, uTint: { value: new THREE.Color(...tint) }, uAt: { value: new THREE.Vector4(...at) } });
-const flatSurface = (o, k, tex, tint, at) => { o.material = new THREE.ShaderMaterial({ defines: k ? {} : { WALL: 1 }, uniforms: { ...U, ...flatU(tex, tint, at, k) }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FLAT }); o.userData.flat = true; return live(o); };
+const flatSurface = (o, k, tex, tint, at) => { o.material = roomMat({ kind: k ? 1 : 2, map: tex, emap: lightT, tiles: LIGHT_TILES[k], tint, at }); o.userData.flat = true; return live(o); }; // (at: the part of it light.avif covers)
 const VIEW_AT = [-.66, -.26, 1.26, .72].map(v => v.toFixed(3)); // the part of the view that picture shows, as slopes: left, bottom, width, height (tools/stills.mjs draws the same)
 const LIME = '#cdb79c', SEA = '#1f625d', TEAK = '#6b4128';
 
@@ -34,7 +18,7 @@ part(() => {
   const P = [], N = [], Q = [], I = []; ys.forEach(y => xs.forEach(x => { P.push(x, y, WZ); N.push(0, 0, 1); Q.push(x, y); }));
   for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2; if (Math.abs(mx) < WX && my > WB && my < WT) continue; const a = j * xs.length + i, b = a + xs.length; I.push(a, a + 1, b, b, a + 1, b + 1); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sheet.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); sheet.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); sheet.setIndex(I);
-  flatSurface(add(sheet, stdM(LIME, .93), wall), 0, limeT, [.60, .49, .375], [-1.45, .72, 2.9, 1.5]); // (uAt: the part of the wall light.webp covers: x, y, width, height)
+  flatSurface(add(sheet, stdM(LIME, .93), wall), 0, limeT, [.60, .49, .375], [-1.45, .72, 2.9, 1.5]); // (the last four: the part of the wall light.avif covers: x, y, width, height)
   // the window's reveals, the other walls, the floor and the ceiling
   const lime = stdM(LIME, .93), side = (w, h, x, y, z, rx, ry, m = lime, s = .3) => add(PL(w, h, s), m, g, x, y, z, rx, ry);
   side(WTH, WT - WB, -WX, (WB + WT) / 2, WZ - WTH / 2, 0, Math.PI / 2, lime, .06); side(WTH, WT - WB, WX, (WB + WT) / 2, WZ - WTH / 2, 0, -Math.PI / 2, lime, .06); side(2 * WX, WTH, 0, WT, WZ - WTH / 2, Math.PI / 2, 0, lime, .08);
@@ -48,13 +32,9 @@ part(() => {
   bar(.074, 1.78 - WB, .066, 0, (WB + 1.78) / 2); bar(2 * WX - .06, .05, .07, 0, 1.78);
   [-1, 1].forEach(s => { const c = s * WX / 2; bar(.022, 1.78 - WB - .06, .04, s * .045, (WB + 1.78) / 2, fz + .004, dark); bar(.022, 1.78 - WB - .06, .04, s * (WX - .06), (WB + 1.78) / 2, fz + .004, dark); bar(WX - .1, .02, .036, c, WB + .062, fz + .004, dark); bar(WX - .1, .02, .036, c, 1.744, fz + .004, dark); bar(WX - .1, .016, .03, c, 1.35, fz + .002, dark); });
   [-1, 1].forEach(s => { add(RB(.012, .06, .012, .004), stdM('#c79a4a', .3, 1), g, s * .012 + s * .004, 1.33, fz + .042); add(RB(.012, .012, .03, .004), stdM('#c79a4a', .3, 1), g, s * .016, 1.33, fz + .045); }); // the casements' brass handles
-  // the lattice: turned spindles on a grid, drawn in the shader so it stays crisp from across the room and up close
+  // the lattice: one sheet, its spindles drawn by the shader (11)
   const lat = add(PL(2 * WX - .1, WT - 1.78 - .06, .08), sea, g, 0, (1.80 + WT - .045) / 2, fz + .008); live(lat);
-  lat.material = new THREE.ShaderMaterial({ uniforms: U, transparent: true, vertexShader: VERT, fragmentShader: SHOW + LIGHT + `varying vec3 vP,vN; varying vec4 vC,vL; varying vec2 vS,vUv;
-    void main(){ vec2 p=vec2(vP.x,vP.y-1.805)/.0262, c=abs(fract(p)-.5), d=abs(fract(p+.5)-.5); float px=max(fwidth(p.x),.002);
-      float knob=length(fract(p)-.5)-.27, rod=min(c.x,c.y)-.085-.05*cos(max(c.x,c.y)*12.6), s=min(knob,rod); float a=1.-smoothstep(-px*.5,px*.5+.01,s);
-      vec2 g=(fract(p)-.5); vec3 N=normalize(vec3(knob<rod?g*2.6:(c.x<c.y?vec2(g.x*9.,0.):vec2(0.,g.y*9.)),1.)); vec3 V=normalize(cameraPosition-vP);
-      if(a<.02) discard; gl_FragColor=show(lit(vP,N,V,vC.rgb*(.55+.45*smoothstep(0.,-.12,s)),.45,0.,vL),a); }` }); lat.renderOrder = 45; lat.userData.flat = true;
+  lat.material = roomMat({ kind: 3 }, { transparent: true, depthWrite: false }); lat.renderOrder = 45; lat.userData.flat = true;
 });
 part(() => {
   const g = OBJ.room, fz = WZ - .07;
@@ -62,7 +42,7 @@ part(() => {
   const fog = new THREE.ShaderMaterial({ uniforms: { ...U, k: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vP; void main(){ vP=position+vec3(0.,1.35,0.); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: SHOW + `uniform float k; varying vec3 vP; float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash1(i),hash1(i+vec2(1.,0.)),f.x),mix(hash1(i+vec2(0.,1.)),hash1(i+1.),f.x),f.y); }
       void main(){ float y=(vP.y-.94)/.84, e=1.-smoothstep(0.,.07,min(.80-abs(vP.x),abs(vP.x)-.02)), n=n2(vP.xy*9.)*.6+n2(vP.xy*31.)*.4; float a=(.50*exp(-y*7.)+.16*e*(1.-y))*smoothstep(.12,.75,n+.35*exp(-y*4.))+.035; a*=k*mix(1.,.35,uDay);
-        gl_FragColor=show(mix(vec3(.50,.34,.33),vec3(.9,1.,1.1),uDay),a); }` });
+        gl_FragColor=show(mix(vec3(.50,.34,.33),vec3(.9,1.,1.1),uDay),a); }` }); early(fog);
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * WX - .1, 1.78 - WB - .06), fog); gl.position.set(0, 1.35, fz + .002); gl.renderOrder = 50; gl.userData.nopick = true; g.add(gl); OBJ.fogU = fog.uniforms.k;
   const wg = group('window'), wp = new THREE.Mesh(new THREE.PlaneGeometry(2 * WX, WT - WB), HOLD); wp.position.set(0, (WB + WT) / 2, fz + .04); wp.visible = false; wg.add(wp); // (unseen: what the pointer hits)
   pickable('window', 'window');
@@ -82,8 +62,8 @@ part(() => {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(130, 110), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `uniform sampler2D pn,pd; uniform vec2 got,uRes; uniform float a,uDay; varying vec3 vP; void main(){ vec3 d=vP-cameraPosition; vec2 t=(d.xy/-d.z-vec2(${VIEW_AT.slice(0, 2)}))/vec2(${VIEW_AT.slice(2)});
       vec3 n=mix(vec3(.62,.36,.30),vec3(.10,.13,.31),smoothstep(.3,1.,t.y)), k=mix(vec3(.80,.86,.88),vec3(.42,.63,.90),smoothstep(.3,1.,t.y)); vec2 q=gl_FragCoord.xy/uRes-.5;
-      if(got.x>0.) n=mix(n,texture2D(pn,t).rgb,got.x); if(got.y>0.) k=mix(k,texture2D(pd,t).rgb,got.y); gl_FragColor=vec4(mix(n,k,uDay)*(1.-dot(q,q)*.42),a); }` }));
-  o.position.set(0, 2, -60); o.renderOrder = 30; o.frustumCulled = false; o.userData.nopick = true; scene.add(o); OBJ.pano = o;
+      if(got.x>0.) n=mix(n,texture2D(pn,vec2(t.x,1.-t.y)).rgb,got.x); if(got.y>0.) k=mix(k,texture2D(pd,vec2(t.x,1.-t.y)).rgb,got.y); gl_FragColor=vec4(mix(n,k,uDay)*(1.-dot(q,q)*.42),a); }` }));
+  early(o.material); o.position.set(0, 2, -60); o.renderOrder = 30; o.frustumCulled = false; o.userData.nopick = true; scene.add(o); OBJ.pano = o;
   const load = (day, first) => { const k = day ? 'pd' : 'pn'; if (u[k].value || !o.visible) return; u[k].value = itex(`room/view-${day ? 'day' : 'night'}`, { srgb: false, later: !first, then: () => { u.got.value[day ? 'y' : 'x'] = 1; } }); };
   OBJ.panoFor = load; load(DAY.t, true);
 });
@@ -92,3 +72,4 @@ part(() => { // the desk
   flatSurface(add(RB(2.4, .045, .95, .014, 3, .045), stdM(TEAK, .42), g, 0, D - .0225, -.07), 2, woodT, [1, 1, 1], [-1.2, -.545, 2.4, .95]);
   const under = OBJ.room; add(BX(2.3, .15, .02, .12), teak, under, 0, D - .125, .37); add(BX(.05, D - .05, .85, .12), teak, under, -1.15, (D - .05) / 2, -.07); add(BX(.05, D - .05, .85, .12), teak, under, 1.15, (D - .05) / 2, -.07);
 });
+const WALLS = runParts(); // (nothing here has lettering on it, so it needn't wait for the font: built while the next script is still on its way)

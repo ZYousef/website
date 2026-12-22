@@ -11,11 +11,11 @@ part(() => {
   box(W + .9, H + .9, .6, 0, H / 2, -.05); box(W + .9, .45, .5, 0, H + .22, .45); box(W + .9, .45, .5, 0, -.22, .45); box(W, .25, 1.4, 0, -.4, .55); box(W * .7, .5, .5, 0, -6, -.1); // cabinet, lips above and below the screen, catwalk, brace
   [-.32, .32].forEach(f => { const o = new THREE.Mesh(new THREE.CylinderGeometry(.45, .55, 27, 10), steel); o.position.set(f * W, -13.5, -.1); g.add(o); }); // legs down to the roof
   // the screen stands 40 cm proud of the cabinet and is pulled forward in depth: ~280 m away, surfaces closer than ~10 cm flicker against each other
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(W, H), outM({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, uniforms: { tex: { value: BB.tex } }, fragmentShader: `uniform sampler2D tex; void main(){ gl_FragColor=air(texture2D(tex,vL.xy/vec2(${W}.,${H}.)+.5).rgb*mix(1.7,1.15,day)+.004,vW); }` }));
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(W, H), outM({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, uniforms: { tex: { value: BB.tex } }, fragmentShader: `uniform sampler2D tex; void main(){ gl_FragColor=air(texture2D(tex,vL.xy/vec2(${W}.,-${H}.)+.5).rgb*mix(1.7,1.15,day)+.004,vW); }` }));
   scr.position.set(0, H / 2, .65); g.add(scr); drawBillboard(); CITYFX.push((t, dt, raw) => stepBillboard(raw));
 });
 function drawBillboard() { // the frame on screen, with the next one wiping in from the top while it changes
-  const cv = BB.cv, g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const cv = BB.cv, g = pen(cv), W = cv.width, H = cv.height;
   const paint = (f, clipTop, clipBot) => {
     g.save(); g.beginPath(); g.rect(0, clipTop, W, clipBot - clipTop); g.clip();
     g.fillStyle = '#050403'; g.fillRect(0, clipTop, W, clipBot - clipTop);
