@@ -1,5 +1,7 @@
 # zya.sa · the Jeddah desk
 
+![The desk in Jeddah at dusk: the TV, the lamp, the tapes, the city outside](assets/room/still-night-wide-en.webp)
+
 Yousef Alzahrani's personal site: a live 3D desk in a room in Jeddah, at night or by day (it follows the visitor's light/dark setting). Every object on the desk is a piece of the CV: click it and the camera flies in and a panel opens. The four tapes tell one story in Yousef's voice, in English or Arabic, and the whole site speaks both. A text version carries the same content.
 
 **It's built around the first visit.** A picture of the room is there within about half a second, and everything on it can be clicked already. The live room takes its place as soon as it's ready, at a sharpness the device can keep up. A device that can't run it keeps the picture.
