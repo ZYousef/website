@@ -18,7 +18,7 @@ async function run(scheme) {
   { // the still picture: what everybody sees first, and all that a device without a graphics chip gets (this Chrome has none)
     const page = await open(ar ? '?lang=ar' : '');
     await page.waitForFunction(() => document.querySelector('#still img')?.naturalWidth > 600 && document.documentElement.dataset.room === 'still', null, { timeout: 20000 }).catch(() => bad('the still picture did not show'));
-    const [x, y] = await page.evaluate(() => { const h = HOTSPOTS.wide.find(h => h[0] === 'sulala'), B = stillBox(); return [B.x + (h[2] + h[4]) / 2 * B.w, B.y + (h[3] + h[5]) / 2 * B.h]; });
+    const [x, y] = await page.evaluate(() => { const h = HOTSPOTS.wide.find(h => h[1] === 'sulala'), B = stillBox(); return [B.x + (h[2] + h[4]) / 2 * B.w, B.y + (h[3] + h[5]) / 2 * B.h]; });
     await page.mouse.click(x, y); await page.waitForTimeout(400);
     if (!await heading(page)) bad('the still picture: a click on the phone opened nothing');
     if (!await page.isVisible('#load3d')) bad('the still picture: no button to load the 3D room');
@@ -28,6 +28,7 @@ async function run(scheme) {
   try { await page.waitForFunction(() => ['ready', 'failed'].includes(document.documentElement.dataset.room), null, { timeout: 180000 }); } catch (e) { bad('the room never finished loading'); }
   if (await page.evaluate(() => document.documentElement.dataset.room) === 'failed') bad('the room could not start');
   const loaded = Date.now() - t0;
+  const light = await page.evaluate(() => typeof BAKE === 'undefined' || !BAKE ? 'missing' : BAKE.stale ? 'out of date for ' + BAKE.stale.join(', ') : ''); if (light) bad(`the baked light is ${light}: the room shows a rough guess instead (npm run bake)`);
   for (const id of IDS) { await page.evaluate(h => { location.hash = h; }, id); await page.waitForTimeout(500); if (!await heading(page)) bad(`#${id}: no panel opened`); }
   if (ar) { // the site in Arabic: right to left, the panel on the left, Arabic words; the tape's panel names the Arabic chapter,
     // and its own switch puts just the tapes back in English

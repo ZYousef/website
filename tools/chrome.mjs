@@ -1,4 +1,4 @@
-// A Chrome for the tools that draw or check the site (stills, diplomas, bake, smoke, shot, review): openChrome({ gl: true }) gives one
+// A Chrome for the tools that draw or check the site (stills, labels, diplomas, bake, smoke, shot): openChrome({ gl: true }) gives one
 // that can also draw the 3D room without a graphics card. CHROME can name the program; otherwise the usual places are tried.
 import fs from 'fs'; import http from 'http'; import net from 'net'; import path from 'path'; import { spawn, spawnSync } from 'child_process'; import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);

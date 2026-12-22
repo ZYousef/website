@@ -109,7 +109,8 @@ const roomMat = (k = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U,
   uT: { value: k.tiles ?? NO_TILES }, uAt: { value: new THREE.Vector4(...k.at ?? picAt(k.map ?? k.emap)) }, uTint: { value: new THREE.Color(...k.tint ?? [1, 1, 1]) } }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FRAG, ...o });
 const wear = (m, key, p) => { m.uniforms[key] = picU(p); m.uniforms.uAt.value.set(...picAt(p)); }; // another picture for something that has one
 const PLAIN = roomMat(), HOLD = PLAIN; // (HOLD: what a part wears until settle() dresses it)
-early(PLAIN, SPECK, speck({ position: [3], normal: [4, Int8Array], aC: [4, Uint8Array], aS: [4, Uint8Array], aL: [4, Uint8Array] })); // (single things, and the joined meshes settle() makes)
+const CORNERS = speck({ position: [3], normal: [4, Int8Array], uv: [2], aC: [4, Uint8Array], aS: [4, Uint8Array], aL: [4, Uint8Array] }); // (what settle() gives the corners of every shape: all the same, or the chip would get this shader ready once for each kind)
+early(PLAIN, CORNERS);
 // a flat colour that isn't lit (LEDs, the bulb); m.color is its colour, brighter than 1 allowed
 function flatM(color, o = {}) {
   const c = new THREE.Color(...[].concat(color)), m = new THREE.ShaderMaterial({ uniforms: { ...U, c: { value: c }, a: { value: o.opacity ?? 1 } }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -205,6 +206,7 @@ function lightUp(bake) {
     aL.needsUpdate = true; mesh.userData.lit = [n, l * n * lightK.value.x, w * n * lightK.value.y]; // (what it gets from the lamp and the window altogether, for eyeFor in 30)
   }
 }
+let ZEROS = null; const noUV = n => ZEROS?.count >= n ? ZEROS : (ZEROS = new THREE.BufferAttribute(new Float32Array(Math.max(n, 6000) * 2), 2)); // (joined parts have no pictures: they share these)
 const paint = (C, S, i, n, m) => { const e = m.glow ? Math.sqrt(Math.min(1, m.glow / 40)) : 0, c = [m.c.r, m.c.g, m.c.b].map(v => Math.sqrt(Math.min(1, v)) * 255); for (let k = i; k < i + n; k++) { C.set(c, k * 4); C[k * 4 + 3] = e * 255; S[k * 4] = m.r * 255; S[k * 4 + 1] = m.m * 255; } };
 function settle(name) { // join a named group's plain parts, dress the rest, and register what the pointer can hit
   const g = OBJ[name], plain = [], own = []; g.updateWorldMatrix(true, true); _iv.copy(g.matrixWorld).invert();
@@ -217,11 +219,12 @@ function settle(name) { // join a named group's plain parts, dress the rest, and
       for (let k = 0; k < n; k++) { _w.fromBufferAttribute(a, k).applyMatrix4(_m).toArray(P, (v + k) * 3); _n.fromBufferAttribute(b, k).applyMatrix4(_nm).multiplyScalar(127).toArray(N, (v + k) * 4); }
       paint(C, S, v, n, o.userData.m); const c = X ? X.count : n; for (let k = 0; k < c; k++) I[i + k] = v + (X ? X.array[k] : k); v += n; i += c; o.removeFromParent(); o.geometry.dispose();
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); geo.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); geo.setAttribute('aS', new THREE.BufferAttribute(S, 4, true)); geo.setIndex(new THREE.BufferAttribute(I, 1));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); geo.setAttribute('uv', noUV(nv)); geo.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); geo.setAttribute('aS', new THREE.BufferAttribute(S, 4, true)); geo.setIndex(new THREE.BufferAttribute(I, 1));
     const m = new THREE.Mesh(geo, PLAIN); g.add(m); dress(geo, m, name);
   }
   own.forEach((o, k) => {
-    const m = o.userData.m, n = o.geometry.attributes.position.count, C = new Uint8Array(n * 4), S = new Uint8Array(n * 4); paint(C, S, 0, n, m);
+    const m = o.userData.m, b = o.geometry.attributes.normal, n = b.count, N = new Int8Array(n * 4), C = new Uint8Array(n * 4), S = new Uint8Array(n * 4); paint(C, S, 0, n, m);
+    for (let k = 0; k < n; k++) _n.fromBufferAttribute(b, k).multiplyScalar(127).toArray(N, k * 4); o.geometry.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
     o.geometry.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(S, 4, true)); dress(o.geometry, o, `${name}#${k}`);
     if (m.map || m.emissiveMap) o.material = roomMat({ map: m.map, emap: m.emissiveMap, eK: m.emissiveIntensity });
   });

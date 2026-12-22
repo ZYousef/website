@@ -34,7 +34,7 @@ part(() => {
   [-1, 1].forEach(s => { add(RB(.012, .06, .012, .004), stdM('#c79a4a', .3, 1), g, s * .012 + s * .004, 1.33, fz + .042); add(RB(.012, .012, .03, .004), stdM('#c79a4a', .3, 1), g, s * .016, 1.33, fz + .045); }); // the casements' brass handles
   // the lattice: one sheet, its spindles drawn by the shader (11)
   const lat = add(PL(2 * WX - .1, WT - 1.78 - .06, .08), sea, g, 0, (1.80 + WT - .045) / 2, fz + .008); live(lat);
-  lat.material = roomMat({ kind: 3 }, { transparent: true, depthWrite: false }); lat.renderOrder = 45; lat.userData.flat = true;
+  lat.material = roomMat({ kind: 3 }, { transparent: true, depthWrite: false }); lat.renderOrder = 45; lat.userData.flat = true; early(lat.material, CORNERS);
 });
 part(() => {
   const g = OBJ.room, fz = WZ - .07;
