@@ -91,6 +91,7 @@ addEventListener('resize', () => { if (current) fitPeek(); });
 
 /* ───────────────────────── the text version ───────────────────────── */
 function setLofi(on) {
+  if (on) back(false); // (an open panel would stay in front of it)
   if (on && !$('#lofiWrap').firstChild) buildLofi();
   lofi = on; $('#lofi').classList.toggle('on', on); document.body.classList.toggle('lofi', on); if (on) $('#lofi').scrollTop = 0;
   textUI(); navUI(); LIVE.text(on);

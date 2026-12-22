@@ -19,14 +19,15 @@ const inBox = (c, [x0, x1, y0, y1]) => !!c && c[0] > x0 && c[0] < x1 && c[1] > y
 const mmss = d => { const s = Math.round(d); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const HJ = (px, wt = 500) => `${wt} ${px}px Handjet, monospace`;
 const tri = (g, x, y, s, dir) => { g.beginPath(); if (dir === 'd') { g.moveTo(x, y); g.lineTo(x + s, y); g.lineTo(x + s / 2, y + s * .8); } else { const k = dir === 'l' ? -1 : 1, a = k > 0 ? x : x + s; g.moveTo(a, y); g.lineTo(a + k * s, y + s / 2); g.lineTo(a, y + s); } g.closePath(); g.fill(); };
-function txt(g, t, x, y, font, color, { align = 'left', rtl = false, max = 0 } = {}) { // one line of text; max: shrink to fit this width
+function txt(g, t, x, y, font, color, { align = 'left', rtl = false, max = 0 } = {}) { // one line of text at y, or halfway between [top, bottom]; max: shrink to fit this width
   g.font = font; g.fillStyle = color; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = align; if (max) { const w = g.measureText(t).width; if (w > max) g.font = font.replace(/(\d+)px/, (_, p) => Math.floor(p * max / w) + 'px'); }
-  g.fillText(t, x, y); const w = g.measureText(t).width; g.direction = 'ltr'; g.textAlign = 'left'; return w;
+  const m = g.measureText(t); g.fillText(t, x, y.length ? (y[0] + y[1] + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 : y); g.direction = 'ltr'; g.textAlign = 'left'; return m.width;
 }
-function skyline(g, y, W) { // Jeddah in teletext blocks: the towers, the tall one still climbing, the fountain, the sea
+function skyline(g, y, W, ar) { // Jeddah in teletext blocks: the towers, the tall one still climbing, the fountain, the sea (the other way round in Arabic, its tall towers at the edge, clear of the words)
   const u = 16, px = (x, h, w = 1) => g.fillRect(x * u, y - h * u, w * u, h * u), H = [2, 2, 3, 3, 1, 4, 4, 2, 1, 3, 5, 5, 3, 1, 2, 2, 4, 3, 3, 1, 6, 6, 6, 2, 1, 3, 3, 5, 2, 2, 1, 3];
-  g.fillStyle = TT.blue; H.forEach((h, i) => px(i * 2, h, i % 5 ? 2 : 1)); g.fillStyle = TT.yellow; for (let i = 0; i < 46; i++) { const c = (i * 7) % 32, h = H[c]; if (h > 2) g.fillRect(c * 2 * u + (i % 3) * 7 + 5, y - ((i * 5) % (h - 1) + 1) * u, 5, 6); }
-  g.fillStyle = TT.cyan; px(42, 10); px(43, 7); px(41, 7); g.fillStyle = TT.white; px(52, 9, 1); px(51, 7, 1); px(53, 5, 2); px(50, 4, 1); g.fillStyle = '#1b35d6'; for (let i = 0; i < 64; i += 1) if (i % 3) g.fillRect(i * u, y + 8 + (i % 2) * 8, u - 3, 5);
+  if (ar) { g.save(); g.translate(W, 0); g.scale(-1, 1); } const T = ar ? 48 : 42; g.fillStyle = TT.blue; H.forEach((h, i) => px(i * 2, h, i % 5 ? 2 : 1)); g.fillStyle = TT.yellow; for (let i = 0; i < 46; i++) { const c = (i * 7) % 32, h = H[c]; if (h > 2) g.fillRect(c * 2 * u + (i % 3) * 7 + 5, y - ((i * 5) % (h - 1) + 1) * u, 5, 6); }
+  g.fillStyle = TT.cyan; px(T, 10); px(T + 1, 7); px(T - 1, 7); g.fillStyle = TT.white; px(T + 10, 9, 1); px(T + 9, 7, 1); px(T + 11, 5, 2); px(T + 8, 4, 1); g.fillStyle = '#1b35d6'; for (let i = 0; i < 64; i += 1) if (i % 3) g.fillRect(i * u, y + 8 + (i % 2) * 8, u - 3, 5);
+  if (ar) g.restore();
 }
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function pageHead(g, W, code) { // the top line of a teletext page: number, service, date and clock
@@ -56,7 +57,7 @@ function drawScreen() {
     else {
       // in Arabic the title, the role line and the words run right to left from the right edge, the words in Plex Sans
       const ar = LANG === 'ar', w = tapeWords(ch), X = ar ? W - 60 : 60, o = ar ? { align: 'right', rtl: true } : {};
-      g.fillStyle = col; g.fillRect(60, 122, W - 120, 104); txt(g, ar ? w.title : ch.title.toUpperCase(), ar ? W - 82 : 82, 200, HJ(92, 700), TT.bg, { ...o, max: W - 170 });
+      g.fillStyle = col; g.fillRect(60, 122, W - 120, 104); txt(g, ar ? w.title : ch.title.toUpperCase(), ar ? W - 82 : 82, [122, 226], HJ(92, 700), TT.bg, { ...o, max: W - 170 });
       txt(g, ar ? w.sub : `${j.t} · ${j.when}`.slice(0, 48), X, 276, HJ(44, 500), col, o);
       const body = ar ? '400 31px "IBM Plex Sans", sans-serif' : HJ(41, 400); g.font = body; const maxW = W - 130, lines = [];
       w.text.split('\n\n').forEach((para, k) => { if (k) lines.push(''); let line = ''; para.split(' ').forEach(w => { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > maxW) { lines.push(line); line = w; } else line = test; }); lines.push(line); });
@@ -84,12 +85,12 @@ function drawScreen() {
     const id = screenState.id, L = itemL(id), ar = inAr(), home = id === 'home', X = ar ? W - 60 : 60, o = ar ? { align: 'right', rtl: true } : {}; pageHead(g, W, pageCode(id));
     if (home) {
       const n = (ar ? SITE.ar : SITE.name).split(' '); g.fillStyle = TT.blue; g.fillRect(0, 116, W, 336);
-      if (ar) { txt(g, n[0], X, 252, HJ(196, 700), TT.white, o); txt(g, n[1], X, 410, HJ(196, 700), TT.yellow, o); } else { txt(g, n[0].toUpperCase(), X, 268, HJ(206, 700), TT.white, { max: W - 110 }); txt(g, n[1].toUpperCase(), X, 426, HJ(206, 700), TT.yellow, { max: W - 110 }); }
-      txt(g, siteL().role.replace(' @ ', ar ? ' @ ' : ', '), X, 518, HJ(62, 600), TT.cyan, { ...o, max: W - 120 }); skyline(g, 654, W);
+      if (ar) { txt(g, n[0], X, 216, HJ(176, 700), TT.white, o); txt(g, n[1], X, 382, HJ(176, 700), TT.yellow, o); } else { txt(g, n[0].toUpperCase(), X, 268, HJ(206, 700), TT.white, { max: W - 110 }); txt(g, n[1].toUpperCase(), X, 426, HJ(206, 700), TT.yellow, { max: W - 110 }); }
+      txt(g, siteL().role.replace(' @ ', ar ? ' @ ' : ', '), X, 518, HJ(62, 600), TT.cyan, { ...o, max: W - 120 }); skyline(g, 654, W, ar);
     } else {
-      const col = FAST[{ education: 0, awards: 0, 'degree-ms': 0, 'degree-bs': 0, medal: 0, skills: 0, resume: 0, about: 0, work: 1, contact: 3 }[id] ?? 2]; g.fillStyle = col; g.fillRect(0, 116, W, 190); txt(g, ar ? L.title : L.title.toUpperCase(), X, ar ? 246 : 262, HJ(158, 700), TT.bg, { ...o, max: W - 120 });
+      const col = FAST[{ education: 0, awards: 0, 'degree-ms': 0, 'degree-bs': 0, medal: 0, skills: 0, resume: 0, about: 0, work: 1, contact: 3 }[id] ?? 2]; g.fillStyle = col; g.fillRect(0, 116, W, 190); txt(g, ar ? L.title : L.title.toUpperCase(), X, [116, 306], HJ(158, 700), TT.bg, { ...o, max: W - 120 });
       const alt = ITEMS[id].ar ? (ar ? ITEMS[id].title : ITEMS[id].ar) : ''; let y = 392; if (alt) { txt(g, alt, X, y, HJ(80, 600), TT.white, { align: ar ? 'right' : 'left', rtl: !ar && /[؀-ۿ]/.test(alt), max: W - 120 }); y += 82; }
-      txt(g, L.sub, X, y, HJ(56, 500), col, { ...o, max: W - 120 }); skyline(g, 654, W);
+      txt(g, L.sub, X, y, HJ(56, 500), col, { ...o, max: W - 120 }); skyline(g, 654, W, ar);
     }
     fastext(g, W, 738);
   }

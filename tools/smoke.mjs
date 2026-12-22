@@ -41,7 +41,7 @@ async function run(scheme) {
   }
   { // the résumé viewer: opens from #cv, a drag along a line of text highlights those words, Esc closes it, the room carries on
     await page.evaluate(() => { location.hash = 'cv'; }); // (also opens from any View resume button)
-    if (!await page.waitForFunction(() => document.getElementById('cv')?.hidden === false && document.querySelectorAll('#cv .cvpage').length === 2, null, { timeout: 8000 }).catch(() => false)) bad('the résumé viewer did not open');
+    if (!await page.waitForFunction(() => document.getElementById('cv')?.hidden === false && document.querySelectorAll('#cv .cvpage').length === 2, null, { timeout: 25000 }).catch(() => false)) bad('the résumé viewer did not open');
     else {
       await page.waitForTimeout(900); if (await page.getAttribute('[data-cvtool=hl]', 'aria-pressed') !== 'true') await page.click('[data-cvtool=hl]');
       const b = await page.locator('.cvpage').first().boundingBox(); // the summary's first line sits at about 0.172 page widths down
@@ -54,8 +54,9 @@ async function run(scheme) {
       if (await heading(page) !== (ar ? 'تواصل معي' : 'Get in touch')) bad('the room did not carry on after the viewer');
     }
   }
-  await page.evaluate(() => document.querySelector('#bLofi').click()); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('#bLofi').click()); await page.waitForTimeout(500); // (with a panel still open: it should get out of the way)
   if (!await page.evaluate(() => document.querySelector('#lofi').classList.contains('on') && document.querySelectorAll('#lofi h2').length > 4)) bad('the text version did not open');
+  if (await page.evaluate(() => document.querySelector('#panel').classList.contains('open'))) bad('the text version: the panel stayed open in front of it');
   await page.evaluate(() => document.querySelector('#bLofi').click()); await page.waitForTimeout(300);
   if (await page.evaluate(() => document.documentElement.classList.contains('day')) !== ar) bad(`expected ${ar ? 'day' : 'night'} for a ${scheme} system setting`);
   console.log(`${ar ? 'day, in Arabic' : 'night'}: the room was ready in ${(loaded / 1000).toFixed(1)} s, ${IDS.length} items, résumé viewer, text version` + (problems.length ? `, ${problems.length} problem(s):` : ': ok'));

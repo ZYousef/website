@@ -88,7 +88,7 @@ function panelHTML(id) { // the detail panel for an item, in the site's language
   }
   const i = ORDER.indexOf(id), prev = ORDER[(i - 1 + ORDER.length) % ORDER.length], next = ORDER[(i + 1) % ORDER.length];
   const nl = k => k.startsWith('job-') ? itemL(k).title : itemL(k).hint, [bk, fw] = ar ? ['→', '←'] : ['←', '→']; // (arrows point the way the page reads)
-  h += `<div class="pnav"><button class="pill" data-go="${prev}" aria-label="${tr('prev')}">${bk} ${esc(nl(prev))}</button><button class="pill" data-go="${next}" aria-label="${tr('next')}">${esc(nl(next))} ${fw}</button></div>`;
+  h += `<div class="pnav"><button class="pill" data-go="${prev}" aria-label="${tr('prev')}">${bk}&nbsp;${esc(nl(prev))}</button><button class="pill" data-go="${next}" aria-label="${tr('next')}">${esc(nl(next))}&nbsp;${fw}</button></div>`;
   return h;
 }
 function buildLofi() { // the text version, in the site's language: the same words as the panels, on one page

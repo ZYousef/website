@@ -164,7 +164,7 @@ They're pictures, drawn once by `tools/diplomas.mjs` (`DIPS` there: degree names
 ## 10. Colours, fonts and layout of the page
 
 - **Colours:** the CSS variables at the top of `src/site.css`. The four keys (red About, green Work, yellow Projects, cyan Contact) and white Outside are used on the bar, the panels and the TV alike.
-- **Fonts:** Handjet (headings, keys, the TV) and IBM Plex Sans with IBM Plex Sans Arabic (text), cut down to the letters the site needs and served from `assets/fonts/`. `tools/fonts.py` makes them; a letter that isn't in there falls back to the system's font.
+- **Fonts:** Handjet (headings, keys, the TV) and IBM Plex Sans with IBM Plex Sans Arabic (text), cut down to the letters the site needs and served from `assets/fonts/`. `tools/fonts.py` makes them; a letter that isn't in there falls back to the system's font. Look at a new one in Arabic on an iPhone too: Chrome joins letters that Safari leaves apart.
 - **Buttons:** they're in `index.html` (`#top`, `#bar`), and their icons are `ICON` in `src/02-ui.js`: pixel drawings, one string per row, `#` for a filled square.
 
 ## 11. The phone's Sulala screens
