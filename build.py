@@ -1,69 +1,122 @@
 #!/usr/bin/env python3
 """Build the deployable site into dist/.
 
-The code lives in src/: numbered files that are joined, in name order, into one JavaScript module (they share one scope,
-so a name defined in one file is visible in the files after it). index.html loads that module as app.js plus the classic
-scripts in assets/ (the captured sulala.app screens and the diploma heading). This writes dist/index.html with everything
-inlined, and copies the tape recordings to dist/audio/, so dist/ is the whole site.
+The first visit is what counts, so the site comes in pieces, each fetched when it's needed:
+
+    index.html          the page, with its styles (src/site.css) inside: the still picture of the room and the bar show at once
+    a/page.js           src/0*.js  the page itself: words, panels, text version, starting up. Works without anything below
+    a/vendor/three-…    three.js, only the parts the room uses (tools/vendor.mjs)
+    a/base.js           src/1*.js  the room: renderer, light, materials, walls and desk
+    a/desk.js           src/2*.js  the things on the desk
+    a/live.js           src/3*.js  what brings it to life: camera, tapes, sound, clicks, the frame loop
+    a/city.js           src/4*.js  Jeddah outside the window, once the room is up
+    a/cv.js             src/5*.js  the résumé viewer, with viewer.css, when it's opened
+    a/…                 everything in assets/ (pictures, fonts, the baked light), under the same names
+
+Files that share a first digit are joined in name order into one plain script, and all scripts share one scope. In dist/ every
+file under a/ gets a hash of its contents in its name, so browsers may keep it for good (public/_headers says so) and still see
+a change at once. audio/ and whatever is in public/ go along as they are.
 
     python3 build.py          # build dist/
-    python3 dev.py            # or work on it live at http://localhost:8000 (rebuilds the module on every refresh)
+    python3 dev.py            # or work on it live at http://localhost:8000
+
+It needs only Python. With `npm install` done, esbuild also makes the scripts a third smaller, which is worth having before deploying.
 """
-import html, json, pathlib, re, shutil, subprocess, sys, tempfile
+import base64, concurrent.futures, gzip, hashlib, html, io, json, pathlib, re, shutil, subprocess, sys, tempfile
 
 root = pathlib.Path(__file__).resolve().parent
+CODE = {'0': 'page.js', '1': 'base.js', '2': 'desk.js', '3': 'live.js', '4': 'city.js', '5': 'cv.js'}  # first digit of the names in src/ → the file they make
 
 
-def module_source():
-    """The site's JavaScript: every src/*.js file, in name order, as one module."""
-    files = sorted((root / 'src').glob('*.js'))
-    assert files, 'src/ has no .js files'
-    return ''.join(f.read_text(encoding='utf-8') for f in files)
+def joined(digit):
+    """The src/ files whose names start with this digit, in name order, as one script."""
+    js = ''.join(f.read_text(encoding='utf-8') for f in sorted((root / 'src').glob(digit + '*.js')))
+    return js if js.startswith("'use strict'") else "'use strict';\n" + js
+
+
+def page(hashes=None, blur=None, css=None):
+    """index.html with the styles put inside, the list of hashed names, and the blurred first moments of the still pictures."""
+    out = (root / 'index.html').read_text(encoding='utf-8')
+    css = css or (root / 'src/site.css').read_text(encoding='utf-8')
+    for mark, to in (('<link rel="stylesheet" href="src/site.css">', '<style>\n' + css.strip() + '\n</style>'),
+                     ('{/*hashes*/}', json.dumps(hashes or {}, separators=(',', ':'))), ('{/*blur*/}', json.dumps(blur or {}, separators=(',', ':')))):
+        assert out.count(mark) == 1, f'index.html must contain {mark} exactly once'
+        out = out.replace(mark, to)
+    return re.sub(r'(["(])a/([\w./-]+)(?=[")])', lambda m: m[1] + 'a/' + hashed(m[2], hashes or {}), out)  # fonts in the styles, page.js
+
+
+def hashed(name, hashes):
+    return re.sub(r'(\.\w+)$', rf'.{hashes[name]}\1', name) if name in hashes else name
+
+
+def esbuild(kind, text):
+    """Smaller code, same meaning (the names shared between the scripts stay). Without esbuild: the text as it is."""
+    tool = root / 'node_modules/.bin/esbuild'
+    if not tool.exists(): return text
+    r = subprocess.run([str(tool), f'--loader={kind}', '--minify', '--charset=utf8', '--legal-comments=none', '--log-level=error', '--target=es2021' if kind == 'js' else '--target=chrome100,safari15,firefox100'], input=text, capture_output=True, text=True)
+    if r.returncode: sys.exit(f'{kind}: esbuild stopped\n{r.stderr}')
+    return r.stdout
+
+
+def blurs():
+    """Each still picture as a dozen blurred pixels (about 150 bytes), so the first paint already has the room's light and colours."""
+    try: from PIL import Image
+    except ImportError: return {}
+    out = {}
+    for f in sorted((root / 'assets/room').glob('still-*-en.webp')):
+        im = Image.open(f).convert('RGB'); im.thumbnail((28, 28)); b = io.BytesIO(); im.save(b, 'WEBP', quality=30, method=6)
+        out[f'room/{f.stem[:-3]}'] = base64.b64encode(b.getvalue()).decode()
+    return out
 
 
 def build():
-    html = (root / 'index.html').read_text(encoding='utf-8')
-    app = module_source()
-    module = '<script type="module" src="app.js"></script>'
-    assert html.count(module) == 1, 'index.html must load app.js exactly once'
-    assert '</script' not in app, 'a literal </script in the JS would end the inline tag early'
-    out = html.replace(module, '<script type="module">\n' + app + '\n</script>')
-    # classic scripts with the bundled pictures (assets/sulala.js: the app screens, assets/diploma.js: the degree heading)
-    for name in re.findall(r'<script src="(assets/[\w-]+\.js)"></script>', html):
-        js = (root / name).read_text(encoding='utf-8')
-        assert '</script' not in js, f'{name}: a literal </script would end the inline tag early'
-        out = out.replace(f'<script src="{name}"></script>', '<script>\n' + js + '\n</script>')
-    dist = root / 'dist'
-    dist.mkdir(exist_ok=True)
-    (dist / 'index.html').write_text(out, encoding='utf-8')
-    # dist/ is the whole site: the page and the tape recordings (audio/chapter-N.mp3, and the Arabic ones in audio/ar/)
-    audio = sorted(str(p.relative_to(root / 'audio')) for d in ('', 'ar') for p in (root / 'audio' / d).glob('chapter-*.mp3')) if (root / 'audio').is_dir() else []
-    for name in audio:
-        (dist / 'audio' / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(root / 'audio' / name, dist / 'audio' / name)
-    resume_pages(root)  # the résumé on the desk: its pages as pictures, redrawn when resume.pdf changes
-    resume_words(root)  # and where its words sit, for the viewer's highlighter
-    # anything in public/ is served as it is, at the same path: public/resume.pdf → https://zya.sa/resume.pdf
-    extra = []
-    if (root / 'public').is_dir():
-        for f in sorted((root / 'public').rglob('*')):
-            if f.is_file() and not f.name.startswith('.'):
-                to = dist / f.relative_to(root / 'public'); to.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(f, to); extra.append(str(f.relative_to(root / 'public')))
+    code = {name: joined(d) for d, name in CODE.items()}
     # catch syntax errors here rather than in the browser (needs Node; skipped if it isn't installed)
     if shutil.which('node'):
-        tmp = dist / '.check.mjs'; tmp.write_text(app, encoding='utf-8')
-        r = subprocess.run(['node', '--check', str(tmp)], capture_output=True, text=True); tmp.unlink()
-        if r.returncode: sys.exit('Syntax error in src/ (line numbers count through all the files joined in order):\n' + r.stderr)
-    vendor = [e for e in extra if e.startswith('vendor/')]; extra = [e for e in extra if not e.startswith('vendor/')] + ([f'vendor/ ({len(vendor)} files: three.js, pdf-lib)'] if vendor else [])
-    print(f"dist/index.html  {len(out.encode()) / 1024:.0f} KB" + (f"  (+ audio/: {', '.join(audio)})" if audio else '') + (f"  (+ {', '.join(extra)})" if extra else ''))
+        for name, js in code.items():
+            r = subprocess.run(['node', '--check', '-'], input=js, capture_output=True, text=True)
+            if r.returncode: sys.exit(f'Syntax error in src/ ({name}; line numbers count through its files joined in order):\n' + r.stderr)
+        # all the scripts share one scope, together with the names index.html puts on window: with the same name in two of them,
+        # one script wouldn't run, or would quietly hide what the other needs
+        given = sorted(set(re.findall(r'window\.(\w+) = ', (root / 'index.html').read_text(encoding='utf-8'))))
+        r = subprocess.run(['node', '--check', '-'], input=f"'use strict'; let {', '.join(given)};\n" + ''.join(code.values()), capture_output=True, text=True)
+        if r.returncode: sys.exit('The same name is used twice across src/ (or is one of these, which index.html sets: ' + ', '.join(given) + '):\n' + r.stderr)
+    resume_pages(root)  # the résumé on the desk: its pages as pictures, redrawn when resume.pdf changes
+    resume_words(root)  # and where its words sit, for the viewer's highlighter
+    jobs = {**{n: ('js', js) for n, js in code.items()}, 'viewer.css': ('css', (root / 'src/viewer.css').read_text(encoding='utf-8')), 'site.css': ('css', (root / 'src/site.css').read_text(encoding='utf-8'))}
+    with concurrent.futures.ThreadPoolExecutor() as pool: small = dict(zip(jobs, pool.map(lambda j: esbuild(*j), jobs.values())))
+    css = small.pop('site.css'); files = {n: t.encode() for n, t in small.items()}
+    for f in sorted((root / 'assets').rglob('*')):
+        if f.is_file() and not f.name.startswith('.'): files[f.relative_to(root / 'assets').as_posix()] = f.read_bytes()
+    hashes = {n: hashlib.sha256(b).hexdigest()[:8] for n, b in files.items() if 'LICENSE' not in n}
+
+    dist = root / 'dist'
+    if dist.exists(): shutil.rmtree(dist)
+    for n, b in files.items(): to = dist / 'a' / hashed(n, hashes); to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(b)
+    out = page(hashes, blurs(), css); (dist / 'index.html').write_text(out, encoding='utf-8')
+    # the tape recordings (audio/chapter-N.mp3, and the Arabic ones in audio/ar/)
+    audio = sorted(p.relative_to(root / 'audio').as_posix() for d in ('', 'ar') for p in (root / 'audio' / d).glob('chapter-*.mp3')) if (root / 'audio').is_dir() else []
+    for name in audio: (dist / 'audio' / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(root / 'audio' / name, dist / 'audio' / name)
+    # anything in public/ is served as it is, at the same path: public/resume.pdf → https://zya.sa/resume.pdf
+    extra = []
+    for f in sorted((root / 'public').rglob('*')) if (root / 'public').is_dir() else []:
+        if f.is_file() and (not f.name.startswith('.')): to = dist / f.relative_to(root / 'public'); to.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(f, to); extra.append(f.relative_to(root / 'public').as_posix())
+
+    kb = lambda b, zip=True: len(gzip.compress(b, 9) if zip else b) / 1024
+    say = lambda n: f'{n} {kb(files[n], n.endswith((".js", ".css"))):.0f}'
+    still = max((n for n in files if n.startswith('room/still-') and n.endswith('.avif')), key=lambda n: len(files[n]), default=None)
+    first = [kb(out.encode()), *(kb(files[n], n.endswith('.js')) for n in ('page.js', 'fonts/handjet-latin.woff2', still) if n in files)]
+    print(f'dist/  {len(files) + len(audio) + len(extra) + 1} files. As sent (KB, compressed): the first look {sum(first):.0f} (index.html {first[0]:.0f}, {say("page.js")}' + (f', the picture {len(files[still]) / 1024:.0f}' if still else '') + f'), then the room: {say("vendor/three-room.min.js")}, {say("base.js")}, {say("desk.js")}, {say("live.js")}; then {say("city.js")}')
+    if audio or extra: print('       + ' + ', '.join([f'audio/ ({len(audio)} tapes)'] * bool(audio) + extra))
+    if not (root / 'node_modules/.bin/esbuild').exists(): print('note: esbuild is missing, so the scripts are not minified (a third bigger). `npm install` once, then build again, before you deploy.')
     if not (dist / 'resume.pdf').exists(): print('note: no resume.pdf. The Resume links point to /resume.pdf; put the file in public/ before deploying.')
 
 
-
 def resume_words(root):
-    """public/resume.pdf → public/resume-words.json: each page's lines of text, top to bottom, each with its height band and
+    """public/resume.pdf → assets/cv/words.json: each page's lines of text, top to bottom, each with its height band and
     its words left to right ([x0, x1, text]), all in page widths like the viewer's marks. The highlighter follows these lines.
     Redone when resume.pdf is newer; needs pdftotext (poppler)."""
-    pdf, out = root / 'public' / 'resume.pdf', root / 'public' / 'resume-words.json'
+    pdf, out = root / 'public' / 'resume.pdf', root / 'assets/cv/words.json'
     if not pdf.exists() or (out.exists() and out.stat().st_mtime >= pdf.stat().st_mtime): return
     if not shutil.which('pdftotext'):
         print('note: resume.pdf changed but pdftotext (poppler) is missing, so the highlighter keeps the old word positions.'); return
@@ -82,16 +135,16 @@ def resume_words(root):
         pages.append([{'y': [round(L['y0'], 4), round(L['y1'], 4)], 'w': [[round(w[0], 4), round(w[2], 4), w[4]] for w in sorted(L['w'])]}
                       for L in sorted(lines, key=lambda L: L['y0'])])
     out.write_text(json.dumps({'v': 1, 'pages': pages}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'resume-words.json: {", ".join(f"{len(p)} lines" for p in pages)}')
+    print(f'words.json: {", ".join(f"{len(p)} lines" for p in pages)}')
 
 
 def resume_pages(root):
-    """public/resume.pdf → public/resume-1.webp and resume-2.webp: the pages lying on the desk folder (in English in every
+    """public/resume.pdf → assets/cv/page-1.webp and page-2.webp: the pages lying on the desk folder (in English in every
     language), 2048 px across so they read when zoomed. Only redrawn when the PDF is newer than the pictures; needs pdftoppm
     (poppler) and Pillow. Without them the existing pictures stay, with a note."""
     pdf = root / 'public' / 'resume.pdf'
     if not pdf.exists(): return
-    outs = [root / 'public' / f'resume-{i}.webp' for i in (1, 2)]
+    outs = [root / 'assets/cv' / f'page-{i}.webp' for i in (1, 2)]
     if all(o.exists() and o.stat().st_mtime >= pdf.stat().st_mtime for o in outs): return
     try:
         from PIL import Image

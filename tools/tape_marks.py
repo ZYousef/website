@@ -6,7 +6,7 @@ Run from the site folder after re-recording a chapter (and re-measuring its sync
     python3 tools/tape_marks.py
 
 It reads each chapter's text and sync from src/01-content.js (through node), finds the pauses in audio/chapter-N.mp3 and
-audio/ar/chapter-N.mp3 (ffmpeg's silencedetect) and writes src/01c-tape-marks.js, with per chapter and language:
+audio/ar/chapter-N.mp3 (ffmpeg's silencedetect) and writes src/33a-tape-marks.js, with per chapter and language:
 
   marks    the same points of the story in both recordings: the story's start (sync[0]), where each paragraph starts, and
            the last word (sync[1]). A paragraph starts at a pause near where the text's characters put it, and each
@@ -21,7 +21,7 @@ import json, math, itertools, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'src' / '01c-tape-marks.js'
+OUT = ROOT / 'src' / '33a-tape-marks.js'
 
 READ = r'''
 const fs = require('fs'), vm = require('vm');
@@ -140,7 +140,7 @@ def main():
                 parts.append(f'    {l}: {{ ' + ', '.join(f'{k}: {js(r[k])}' for k in ('marks', 'phrases') if k in r) + ' },')
         body.append(f'  {{ // chapter {c + 1}\n' + '\n'.join(parts) + '\n  },')
     OUT.write_text(
-        '// src/01c-tape-marks.js · Written by tools/tape_marks.py from the recordings in audio/ and audio/ar/: run it again after\n'
+        '// src/33a-tape-marks.js · Written by tools/tape_marks.py from the recordings in audio/ and audio/ar/: run it again after\n'
         '// re-recording a chapter. Per chapter (oldest first) and language, in seconds into the recording:\n'
         '// marks = the same points of the story in both recordings (its start, where each paragraph starts, the last word);\n'
         '// phrases = where the voice starts again after each pause. Switching the tapes\' language mid-tape maps the place through\n'

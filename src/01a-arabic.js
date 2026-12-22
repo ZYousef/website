@@ -3,7 +3,7 @@
 // Anything left out falls back to the English (the accessors in 01b-interface.js merge the two).
 // Names, brands and technical terms stay in Latin letters (NTIS, Linux, Python, sulala.app…); backend is «الواجهة الخلفية». The tapes keep Yousef's own
 // Saudi-dialect words (STORY in 01-content.js), and the résumé PDF stays English.
-// The site is these files joined in name order into one module (build.py, dev.py): top-level names are shared across files.
+// Files are joined by their first digit into one script each (build.py): top-level names are shared across all of them.
 /* ───────────────────────── content, in Arabic ───────────────────────── */
 const ARABIC = {
   SITE: {

@@ -1,0 +1,10 @@
+# What Cloudflare sends along with the files (Workers static assets read this file; it isn't served itself).
+# a/ holds files with a hash of their contents in the name, so a browser never needs to ask for one again. Everything else is
+# checked on every visit, which is Cloudflare's own default.
+/a/*
+  Cache-Control: public, max-age=31536000, immutable
+/audio/*
+  Cache-Control: public, max-age=604800
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

@@ -1,4 +1,4 @@
-# Usage: python3 tools/extract_heading.py <photo of the diploma> <out.png>, then re-encode to assets/diploma.js (see README).
+# Usage: python3 tools/extract_heading.py <photo of the diploma> <out.png>, then save it as assets-src/diploma-heading.webp and run node tools/diplomas.mjs.
 # Lift the green Thuluth heading off the diploma photo as a clean alpha mask (ink = opaque), for drawing in any colour.
 import sys, numpy as np
 from PIL import Image, ImageFilter

@@ -2,6 +2,26 @@
 
 Newest first. Versions match the published preview.
 
+## v13.0 · 22 Dec 2026: there right away, and a new look
+The whole site is rebuilt around the first visit (Yousef: most of the time it seems like it's hanged; it must load within 3 to 5 seconds, lower than 3 is preferable; revamp the design, and rework the 3D room too).
+
+- **No loading screen.** A picture of the room is there within about half a second on a good line, and it isn't just a picture: everything on the desk can be clicked from the start, and the panels, the text version and the résumé work. The live room is built behind it and takes its place without a jump, usually within a second or two.
+- **Measured on an empty cache, old and new on the same machine** (one without a graphics chip, so a real device is quicker):
+
+  | | before | now |
+  | --- | --- | --- |
+  | Sent until the room is live | 1.8 MB in 48 requests | 0.4 MB in about 20 |
+  | Room live, 20 Mbit/s and 0.1 s to the server | 13.6 s | 1.6 to 2.0 s, picture at 0.5 s |
+  | Room live, phone on slow 4G (1.6 Mbit/s), a quarter of the speed | 16.5 s | 3.4 to 3.9 s, picture at 1.2 s |
+
+- **The right sharpness by itself.** The site looks at which graphics chip it's on: a strong one opens at every pixel of the screen, a weak one opens light and so gets there sooner. From then on it goes by how busy the chip is. The old one went by how often frames came, and took a Mac or a phone that was saving its battery (30 frames a second, whatever there is to draw) for a slow one, so capable devices ended up blurry. When nothing moves, every device shows its screen's full sharpness. A device that can't run the room keeps the picture. The button still overrides it: Auto, HD, Light.
+- **A new look.** One bar along the bottom with the name, the four coloured keys and View resume; the small buttons at the top. The type is Handjet, the pixel face from the TV, with IBM Plex Sans for reading. The panels take their key's colour. The text version is laid out like a page of its own. The TV's teletext pages (P100 …) run through all of it.
+- **The room, reworked.** A walnut desk, limewashed walls, the window in sea green with a roshan lattice over it, and light worked out by Blender: real bounces and soft shadows from the lamp, the dusk outside, and by day the sun falling through the lattice. Everything on the desk is still there and does what it did, and so are the tapes, in both languages, word for word.
+- **Arabic joins up on iPhones too** (Yousef: Arabic is broken). Handjet has the rules that join Arabic letters but doesn't list them under Arabic. Chrome uses them anyway, Safari doesn't, and every letter stood apart; `tools/fonts.py` now lists them. On the TV in Arabic the skyline turns round with the page, so the towers stay clear of the words, and the two lines of the name no longer touch.
+- **Under it:** the site comes in pieces, each when it's needed, and all the room's files are asked for in one round. three.js is cut down to what the room uses (87 KB instead of 330). 7 shader programs instead of 100, no shadow maps, no lights and no post-processing while it runs. The live city outside comes last.
+- **Side by side:** [on a computer](docs/v13-desktop.webp) · [on a phone](docs/v13-phone.webp), before on the left, now on the right.
+- **For whoever edits it:** the recipes in `docs/EDITING.md` are up to date. New: after changing how the room looks, its lettering, light and pictures are made again with `npm run labels`, `npm run bake` and `npm run stills`. `npm run deploy` now goes to the Worker behind zya.sa.
+
 ## v12.14 · 25 Nov 2026: switch the tapes' language mid-sentence
 - **Switching between English and Arabic keeps your place in the story** (Yousef: switch the audio from that point, and resume from the same point jumping between them). Mid-tape, playing or paused, the other voice picks up at the same point of the chapter instead of starting it again. It starts at the beginning of the phrase you were in, so you hear that sentence in the other language rather than half a word, and nothing goes quiet: the old voice keeps talking until the new one is ready, then they crossfade.
 - **Jumping back and forth carries on.** Going back to the voice you just left, it continues from where it stopped instead of repeating what it already said; paused, switching there and back returns to the exact spot. Works from the tape panel, the TV menu and the header's language switch.

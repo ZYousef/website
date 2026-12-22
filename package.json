@@ -8,21 +8,23 @@
     "archive": "python3 tools/archive.py",
     "check": "python3 build.py && node tools/smoke.mjs",
     "shot": "node tools/shot.mjs",
-    "review": "node tools/review.mjs",
+    "stills": "node tools/stills.mjs",
+    "bake": "node tools/bake.mjs",
+    "labels": "node tools/labels.mjs",
     "deploy": "python3 build.py && npx wrangler deploy",
-    "vendor": "python3 tools/vendor.py"
+    "vendor": "node tools/vendor.mjs"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.1",
-    "three": "0.180.0",
+    "@fontsource-variable/handjet": "^5.3.2",
     "@fontsource/amiri": "^5.3.0",
     "@fontsource/eb-garamond": "^5.3.0",
     "@fontsource/gulzar": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
     "@fontsource/noto-naskh-arabic": "^5.3.0",
     "@fontsource/unifrakturmaguntia": "^5.3.0",
-    "@fontsource/vt323": "^5.3.0"
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.1",
+    "three": "0.180.0"
   }
 }
