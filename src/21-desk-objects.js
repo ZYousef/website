@@ -61,7 +61,7 @@ function loadPhone() { if (phoneGot) return; phoneGot = true; ['header', 'nav', 
 const PH = { page: 'home', scroll: 0, sheet: null, prog: 0, dirty: true, auto: 0 };
 const STATUS = 56, NAVY = 1300 - 112 - 12, SF = (wt, px) => `${wt} ${px}px "IBM Plex Sans", sans-serif`;
 const arT = (g, t, x, y, font, color, align = 'right') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.direction = 'rtl'; g.fillText(t, x, y); g.direction = 'ltr'; g.textAlign = 'left'; };
-const rr = (g, x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, Math.max(w, 1), h, Math.min(r, w / 2, h / 2)); g.fillStyle = fill; g.fill(); };
+const rr = (g, x, y, w, h, r, fill) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, Math.max(w, 1), h, Math.min(r, w / 2, h / 2)) : g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); };
 const homeMax = () => PIMG.home ? PIMG.home.height - (1300 - STATUS) + 60 : 0;
 function drawPhone() {
   const g = pen(phoneCanvas), W = 600, H = 1300; PH.dirty = false;
