@@ -10,7 +10,8 @@ function goTo(id) { // the panel is already open (select, 03): bring the room al
   narrFocus(); narrUI();
   if (id === 'window') cityNow(); // (a light device only fetches the live city now: 35)
   const v = focusView(it.obj); flyTo(v, id === 'window' ? 1.8 : 1.1); EYE.t = eyeFor(it.obj);
-  if (it.zoom) { zoomStart(it.obj, v, it.zoom); if (it.edu !== undefined) setTimeout(() => current === id && OBJ.sharpDip?.(it.edu), 500); } else zoomEnd(); // diplomas, the résumé: zoomable
+  if (it.zoom) zoomStart(it.obj, v, it.zoom); else zoomEnd(); // diplomas, the résumé: zoomable
+  setTimeout(() => current === id && OBJ[it.obj]?.userData.sharp?.(), 400); // (sharpUpClose, 10; not when only passing by)
   if (id === 'resume') OBJ.resume.load();
   if (id === 'xbloom') startBrew();
   if (id === 'sulala') loadPhone();

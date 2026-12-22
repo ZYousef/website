@@ -17,7 +17,7 @@ const DUR = {}; // recording lengths by language and tape ('en3', 'ar3' …), on
 const LANG_AT = [600, 990, 30, 140]; // x0, x1, y0, y1 of the "EN · عربي" switch on the tape menu (there when langOn(), src/33-deck.js)
 const inBox = (c, [x0, x1, y0, y1]) => !!c && c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1;
 const mmss = d => { const s = Math.round(d); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const HJ = (px, wt = 500) => `${wt} ${px}px Handjet, "IBM Plex Sans Arabic", monospace`;
+const HJ = (px, wt = 500) => `${wt} ${px}px Handjet, monospace`;
 const tri = (g, x, y, s, dir) => { g.beginPath(); if (dir === 'd') { g.moveTo(x, y); g.lineTo(x + s, y); g.lineTo(x + s / 2, y + s * .8); } else { const k = dir === 'l' ? -1 : 1, a = k > 0 ? x : x + s; g.moveTo(a, y); g.lineTo(a + k * s, y + s / 2); g.lineTo(a, y + s); } g.closePath(); g.fill(); };
 function txt(g, t, x, y, font, color, { align = 'left', rtl = false, max = 0 } = {}) { // one line of text; max: shrink to fit this width
   g.font = font; g.fillStyle = color; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = align; if (max) { const w = g.measureText(t).width; if (w > max) g.font = font.replace(/(\d+)px/, (_, p) => Math.floor(p * max / w) + 'px'); }
@@ -54,11 +54,11 @@ function drawScreen() {
     txt(g, `0:${String(Math.floor(tc / 60)).padStart(2, '0')}:${String(Math.floor(tc % 60)).padStart(2, '0')}`, W - 60, 724, HJ(50, 500), TT.yellow, { align: 'right' }); txt(g, j.org.toUpperCase().slice(0, 34), 60, 724, HJ(50, 500), TT.dim);
     if (el < 0) txt(g, el < -1 ? 'LOADING TAPE' : 'TRACKING', 60, 420, HJ(130, 700), TT.white);
     else {
-      // in Arabic the title, the role line and the words run right to left from the right edge, the words in Plex Sans Arabic
+      // in Arabic the title, the role line and the words run right to left from the right edge, the words in Plex Sans
       const ar = LANG === 'ar', w = tapeWords(ch), X = ar ? W - 60 : 60, o = ar ? { align: 'right', rtl: true } : {};
       g.fillStyle = col; g.fillRect(60, 122, W - 120, 104); txt(g, ar ? w.title : ch.title.toUpperCase(), ar ? W - 82 : 82, 200, HJ(92, 700), TT.bg, { ...o, max: W - 170 });
       txt(g, ar ? w.sub : `${j.t} · ${j.when}`.slice(0, 48), X, 276, HJ(44, 500), col, o);
-      const body = ar ? '400 31px "IBM Plex Sans Arabic", Handjet' : HJ(41, 400); g.font = body; const maxW = W - 130, lines = [];
+      const body = ar ? '400 31px "IBM Plex Sans", sans-serif' : HJ(41, 400); g.font = body; const maxW = W - 130, lines = [];
       w.text.split('\n\n').forEach((para, k) => { if (k) lines.push(''); let line = ''; para.split(' ').forEach(w => { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > maxW) { lines.push(line); line = w; } else line = test; }); lines.push(line); });
       const total = lines.reduce((n, l) => n + Math.max(1, l.length), 0), [LEAD, END] = w.sync || [4.5, na ? na.duration * .94 : 60]; // leader + spoken title, last word
       const frac = na ? (na.ended ? 1 : THREE.MathUtils.clamp((na.currentTime - LEAD) / Math.max(1, END - LEAD), 0, 1)) : null;

@@ -22,7 +22,7 @@ part(() => { // weather station (GenAI weather app)
     { t: 'GENAI: ' + note, y: 246, font: HJ(40, 500), color: '#a9ecbf' }]);
   const tN = reading('HAZE', '27°', 'RH 74%', 'WIND 9', 'humid night, AC on'), tD = reading('SUNNY', '36°', 'RH 58%', 'WIND 14', 'hot and hazy, AC on');
   const s = add(PL(.118, .066), stdM('#000', .3, 0, { emissiveMap: tN, emissiveIntensity: 1.5 }), w, 0, .058, .0262, -.18);
-  DAYFX.push(k => { if (s.material.uniforms?.emap) { s.material.uniforms.emap.value = k > .5 ? tD : tN; s.material.uniforms.eK.value = 1.5 + k * 1.5; } });
+  DAYFX.push(k => { wear(s.material, 'emap', k > .5 ? tD : tN); s.material.uniforms.eK.value = 1.5 + k * 1.5; });
   pickable('weather', 'weather');
 });
 part(() => { // webcam on tripod + dumbbells (AI trainer)
@@ -35,19 +35,10 @@ part(() => { // webcam on tripod + dumbbells (AI trainer)
     add(new THREE.CylinderGeometry(.009, .009, .13, 12, 3), steelM, g, 0, 0, 0, 0, 0, Math.PI / 2); [-.055, .055].forEach(px => { add(new THREE.CylinderGeometry(.024, .024, .036, 6), stdM('#2a2d31', .6), g, px, 0, 0, 0, 0, Math.PI / 2); add(new THREE.CylinderGeometry(.0245, .0245, .006, 6), stdM('#e0a90f', .5), g, px, 0, 0, 0, 0, Math.PI / 2); }); };
   db(.16, -.03, 1.95); db(.25, .012, 2.12); pickable('trainer', 'trainer');
 });
-part(() => { // satellite print (urban analytics): a made-up coastal city seen from above
-  const s = group('satellite'); s.position.set(.42, D + .0012, .15); s.rotation.y = .1; seed = 90210;
-  const t = ctex(1120, 800, (g, w, h) => {
-    g.scale(.8, .8); w = 1400; h = 1000; g.fillStyle = '#7d705a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#0f3f57'; g.beginPath(); g.moveTo(0, 0); g.lineTo(260, 0); for (let y = 0; y <= h; y += 40) g.lineTo(240 + Math.sin(y * .01) * 60 + Math.sin(y * .043) * 18, y); g.lineTo(0, h); g.fill(); g.strokeStyle = 'rgba(140,220,220,.5)'; g.lineWidth = 10; g.beginPath(); for (let y = 0; y <= h; y += 40) g.lineTo(248 + Math.sin(y * .01) * 60 + Math.sin(y * .043) * 18, y); g.stroke();
-    g.strokeStyle = 'rgba(30,28,24,.55)'; g.lineWidth = 3; g.beginPath(); for (let x = 320; x < w; x += R(26, 48)) { g.moveTo(x, 0); g.lineTo(x + R(-30, 30), h); } for (let y = 0; y < h; y += R(26, 48)) { g.moveTo(300, y); g.lineTo(w, y + R(-20, 20)); } g.stroke();
-    ['rgba(232,220,196,.75)', 'rgba(196,180,150,.7)', 'rgba(120,104,82,.7)'].forEach(col => { g.fillStyle = col; for (let i = 0; i < 900; i++) g.fillRect(R(320, w), R(0, h), R(5, 17), R(5, 17)); });
-    const zones = [[[420, 120], [760, 90], [820, 380], [460, 430]], [[860, 520], [1240, 480], [1280, 860], [900, 900]], [[380, 560], [700, 600], [640, 880], [360, 820]]];
-    zones.forEach((z, i) => { g.fillStyle = ['rgba(228,60,40,.42)', 'rgba(228,60,40,.42)', 'rgba(255,200,40,.42)'][i]; g.strokeStyle = ['#ff4a3d', '#ff4a3d', '#ffd91f'][i]; g.lineWidth = 9; g.beginPath(); z.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke(); });
-    g.fillStyle = '#f3ede0'; g.fillRect(0, h - 96, w, 96); txt(g, 'URBAN AREA CLASSIFICATION · TILE 21.5N 39.2E', 30, h - 30, HJ(58, 600), '#1b1d21');
-    g.fillStyle = '#ff4a3d'; g.fillRect(w - 350, h - 68, 38, 38); txt(g, 'URBAN', w - 302, h - 33, HJ(46, 500), '#1b1d21'); g.fillStyle = '#ffd91f'; g.fillRect(w - 172, h - 68, 38, 38); txt(g, 'MIXED', w - 124, h - 33, HJ(46, 500), '#1b1d21');
-  });
-  add(PL(.31, .224), stdM('#efe8d8', .8), s, 0, -.0002, 0, -Math.PI / 2); add(PL(.3, .214), stdM('#ddd', .7, 0, { map: t }), s, 0, .0003, 0, -Math.PI / 2); pickable('satellite', 'satellite');
+part(() => { // satellite print (urban analytics): a made-up coastal city seen from above, drawn by tools/labels.mjs
+  const s = group('satellite'); s.position.set(.42, D + .0012, .15); s.rotation.y = .1;
+  add(PL(.31, .224), stdM('#efe8d8', .8), s, 0, -.0002, 0, -Math.PI / 2); const p = add(PL(.3, .214), stdM('#ddd', .7, 0, { map: itex('room/satellite') }), s, 0, .0003, 0, -Math.PI / 2); pickable('satellite', 'satellite');
+  sharpUpClose(s, p, 'room/satellite-big');
 });
 part(() => { // master's project: a network switch patched into the box under the TV (building the system and integrating it)
   const n = group('iot'), body = '#2f3338'; n.position.set(.15, D, .16); n.rotation.y = .25; n.updateWorldMatrix(true, false);
@@ -68,7 +59,7 @@ const phoneTex = texOf(phoneCanvas), SU = { bg: '#f3efe8', card: '#faf8f3', line
 const PIMG = {}; let phoneGot = false; // the app's pictures
 function loadPhone() { if (phoneGot) return; phoneGot = true; ['header', 'nav', 'home', 'search', 'coffee'].forEach(k => { const im = new Image(); im.src = asset(`phone/${k}.webp`); im.decode().then(() => { PIMG[k] = im; PH.dirty = true; }).catch(() => { }); }); } // (once the room is up, 35, or when the phone is picked)
 const PH = { page: 'home', scroll: 0, sheet: null, prog: 0, dirty: true, auto: 0 };
-const STATUS = 56, NAVY = 1300 - 112 - 12, AF = (wt, px) => `${wt} ${px}px "IBM Plex Sans Arabic", sans-serif`, SF = (wt, px) => `${wt} ${px}px "IBM Plex Sans", sans-serif`;
+const STATUS = 56, NAVY = 1300 - 112 - 12, SF = (wt, px) => `${wt} ${px}px "IBM Plex Sans", sans-serif`;
 const arT = (g, t, x, y, font, color, align = 'right') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.direction = 'rtl'; g.fillText(t, x, y); g.direction = 'ltr'; g.textAlign = 'left'; };
 const rr = (g, x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, Math.max(w, 1), h, Math.min(r, w / 2, h / 2)); g.fillStyle = fill; g.fill(); };
 const homeMax = () => PIMG.home ? PIMG.home.height - (1300 - STATUS) + 60 : 0;
@@ -83,30 +74,30 @@ function drawPhone() {
   if (PIMG.nav) { g.save(); g.shadowColor = 'rgba(40,25,15,.18)'; g.shadowBlur = 24; g.shadowOffsetY = 6; g.drawImage(PIMG.nav, (W - PIMG.nav.width) / 2, NAVY); g.restore(); }
   // iOS status bar
   g.fillStyle = SU.bg; g.fillRect(0, 0, W, STATUS);
-  g.fillStyle = SU.ink; g.font = SF(600, 26); g.fillText('9:41', 52, 38);
+  g.fillStyle = SU.ink; if (phoneGot) { g.font = SF(600, 26); g.fillText('9:41', 52, 38); }
   rr(g, W - 92, 18, 46, 22, 6, SU.ink); rr(g, W - 44, 25, 4, 8, 2, SU.ink); rr(g, W - 89, 21, 34, 16, 4, SU.bg); rr(g, W - 87, 23, 28, 12, 3, SU.ink);
   [0, 1, 2, 3].forEach(i => rr(g, W - 150 + i * 9, 34 - i * 5, 6, 6 + i * 5, 2, SU.ink));
   // recipe sheet (xBloom brew)
   if (PH.sheet) {
     g.fillStyle = 'rgba(20,12,8,.28)'; g.fillRect(0, STATUS, W, H);
     const y0 = 610; rr(g, 0, y0, W, H - y0 + 40, 34, SU.card); rr(g, W / 2 - 40, y0 + 16, 80, 8, 4, SU.line);
-    arT(g, 'وصفة V60', W - 40, y0 + 92, AF(600, 40), SU.ink);
-    arT(g, 'إثيوبيا قوجي · محمصة كروبس', W - 40, y0 + 140, AF(400, 26), SU.muted);
+    arT(g, 'وصفة V60', W - 40, y0 + 92, SF(600, 40), SU.ink);
+    arT(g, 'إثيوبيا قوجي · محمصة كروبس', W - 40, y0 + 140, SF(400, 26), SU.muted);
     [['القهوة', '15g'], ['الماء', '250ml'], ['الحرارة', '93°'], ['المدة', '3:00']].forEach(([k, v], i) => {
       const x = W - 40 - i * 133, y = y0 + 180; rr(g, x - 120, y, 120, 110, 18, SU.bg);
-      arT(g, k, x - 60, y + 40, AF(400, 22), SU.muted, 'center'); g.font = SF(600, 30); g.fillStyle = SU.ink; g.textAlign = 'center'; g.fillText(v, x - 60, y + 84); g.textAlign = 'left';
+      arT(g, k, x - 60, y + 40, SF(400, 22), SU.muted, 'center'); g.font = SF(600, 30); g.fillStyle = SU.ink; g.textAlign = 'center'; g.fillText(v, x - 60, y + 84); g.textAlign = 'left';
     });
     const by = y0 + 330, bw = W - 80;
-    if (PH.sheet === 'recipe') { rr(g, 40, by, bw, 96, 26, SU.brown); arT(g, 'أرسل إلى xBloom', W / 2, by + 60, AF(600, 32), SU.cream, 'center'); }
-    if (PH.sheet === 'sending') { rr(g, 40, by, bw, 96, 26, SU.brown2); rr(g, 40, by, bw * Math.min(PH.prog, 1), 96, 26, SU.brown); arT(g, 'جارٍ الإرسال عبر البلوتوث…', W / 2, by + 60, AF(600, 30), SU.cream, 'center'); }
+    if (PH.sheet === 'recipe') { rr(g, 40, by, bw, 96, 26, SU.brown); arT(g, 'أرسل إلى xBloom', W / 2, by + 60, SF(600, 32), SU.cream, 'center'); }
+    if (PH.sheet === 'sending') { rr(g, 40, by, bw, 96, 26, SU.brown2); rr(g, 40, by, bw * Math.min(PH.prog, 1), 96, 26, SU.brown); arT(g, 'جارٍ الإرسال عبر البلوتوث…', W / 2, by + 60, SF(600, 30), SU.cream, 'center'); }
     if (PH.sheet === 'brewing') {
       rr(g, 40, by, bw, 150, 26, SU.bg);
-      arT(g, 'xBloom يحضّر قهوتك', W - 70, by + 52, AF(600, 30), SU.ink);
-      arT(g, PH.prog < .17 ? 'يطحن' : 'يصبّ', W - 70, by + 120, AF(400, 24), SU.muted);
+      arT(g, 'xBloom يحضّر قهوتك', W - 70, by + 52, SF(600, 30), SU.ink);
+      arT(g, PH.prog < .17 ? 'يطحن' : 'يصبّ', W - 70, by + 120, SF(400, 24), SU.muted);
       rr(g, 70, by + 78, bw - 60, 12, 6, SU.line); rr(g, 70, by + 78, (bw - 60) * Math.min(PH.prog, 1), 12, 6, SU.brown);
       const s = Math.round(PH.prog * 180); g.font = SF(600, 24); g.fillStyle = SU.muted; g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 70, by + 124);
     }
-    if (PH.sheet === 'done') { rr(g, 40, by, bw, 96, 26, SU.green); arT(g, 'قهوتك جاهزة ✓', W / 2, by + 60, AF(600, 32), '#ffffff', 'center'); }
+    if (PH.sheet === 'done') { rr(g, 40, by, bw, 96, 26, SU.green); arT(g, 'قهوتك جاهزة ✓', W / 2, by + 60, SF(600, 32), '#ffffff', 'center'); }
   }
   phoneTex.needsUpdate = true;
 }
@@ -125,16 +116,15 @@ part(() => { // iPhone running the real sulala.app
   OBJ.phoneScreen = add(PL(.065, .1408), stdM('#000', .12, 0, { emissiveMap: phoneTex, emissiveIntensity: .8 }), p, 0, .0089, 0, -Math.PI / 2); pickable('phone', 'sulala');
 });
 part(() => { // resume folder
-  const f = group('folder'), PAPER = '#efe6d2'; f.position.set(-.42, D, .2); f.rotation.y = -.14;
+  const f = group('folder'), PAPER = '#efe6d2'; f.position.set(-.42, D, .2); f.rotation.y = -.14; seed = 4096;
   add(BX(.235, .0022, .315), stdM('#c08a3e', .8), f, 0, .0011, 0);
-  const pg = labelTex(800, 1060, PAPER, [{ t: 'YOUSEF ALZAHRANI', y: 110, font: HJ(92, 700), color: '#1a1a1a', x: 70 }, { t: 'Lead Software Engineer, NTIS', y: 176, font: HJ(48, 500), color: '#444', x: 70 }, { t: 'RÉSUMÉ', y: 975, font: HJ(64, 600), color: '#8a2f1d', x: 70 }]);
-  const g2 = pg.image.getContext('2d'); g2.fillStyle = '#9a9184'; for (let y = 260; y < 880; y += 34) g2.fillRect(70, y, R(380, 660), 8);
+  const pg = labelTex(400, 530, PAPER, [{ t: 'YOUSEF ALZAHRANI', y: 55, font: HJ(46, 700), color: '#1a1a1a', x: 35 }, { t: 'Lead Software Engineer, NTIS', y: 88, font: HJ(24, 500), color: '#444', x: 35 }, { t: 'RÉSUMÉ', y: 488, font: HJ(32, 600), color: '#8a2f1d', x: 35 }, ...Array.from({ length: 19 }, (_, i) => ({ rect: [35, 130 + i * 17, Math.round(R(190, 330)), 4], color: '#9a9184' }))]);
   const under = add(PL(.205, .2653), stdM('#c9c0b0', .85, 0, { map: pg }), f, -.006, .0027, .002, -Math.PI / 2, 0, -.06), top = add(PL(.205, .2653), stdM('#d6cdbd', .85, 0, { map: pg, emissiveMap: pg, emissiveIntensity: 0 }), f, .012, .0033, .008, -Math.PI / 2, 0, .05); OBJ.resumePage = top; // US letter
   // The real résumé, in English whatever the site's language: build.py draws public/resume.pdf to assets/cv/page-1.webp and
   // page-2.webp, and they replace the stand-in page above once loaded (after the room is up). Page 2 lies underneath;
   // RESUME.show(n) puts page n on top. Up close by day (the lamp is off then) the top page is lit a little so it reads.
   const RESUME = OBJ.resume = { pages: [], top: 1, lit: 0 };
-  const lay = () => { const a = RESUME.pages[RESUME.top - 1], b = RESUME.pages[2 - RESUME.top], u = top.material.uniforms; if (a) u.map.value = u.emap.value = a; if (b) under.material.uniforms.map.value = b; };
+  const lay = () => { const a = RESUME.pages[RESUME.top - 1], b = RESUME.pages[2 - RESUME.top]; if (a) { wear(top.material, 'map', a); wear(top.material, 'emap', a); } if (b) wear(under.material, 'map', b); };
   RESUME.load = () => [1, 2].forEach(n => { const t = itex(`cv/page-${n}.webp`, { later: true, then: () => { RESUME.pages[n - 1] = t; lay(); } }); });
   RESUME.show = n => { if (!RESUME.pages[n - 1] || RESUME.top === n) return; RESUME.top = n; lay(); };
   RESUME.step = dt => { const want = ZM.on && ZM.obj === 'resumePage' ? .5 * DAY.v : 0; if (Math.abs(want - RESUME.lit) < .002) return; RESUME.lit += (want - RESUME.lit) * Math.min(1, dt * 5); top.material.uniforms.eK.value = RESUME.lit; }; // by day (lamp off) it gets a little light to read by

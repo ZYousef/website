@@ -36,7 +36,7 @@ part(() => { // Sardi: books + headphones
   covers.forEach((c, i) => {
     const h = .028 - i * .004, y = [0, .028, .052][i], b = new THREE.Group(), cover = stdM(c, .5); b.position.set(R(-.008, .008), y, R(-.008, .008)); b.rotation.y = R(-.12, .12); s.add(b);
     add(BX(.146, h - .005, .209), pages, b, .001, h / 2, 0); add(BX(.15, .0025, .215), cover, b, 0, h - .00125, 0); add(BX(.15, .0025, .215), cover, b, 0, .00125, 0); add(BX(.0025, h, .215), cover, b, -.07375, h / 2, 0);
-    if (i === 2) add(PL(.148, .211), stdM('#fff', .5, 0, { map: labelTex(520, 740, c, [{ t: 'سردي', y: 330, font: HJ(250, 700), color: '#ffe9c9', align: 'center', rtl: true }, { t: 'SARDI', y: 480, font: HJ(104, 600), color: '#ffe9c9', align: 'center' }, { t: 'كتابك، ملخّصًا بصوت', y: 610, font: HJ(56, 500), color: '#ffcfa8', align: 'center', rtl: true }]) }), b, 0, h + .0003, 0, -Math.PI / 2);
+    if (i === 2) add(PL(.148, .211), stdM('#fff', .5, 0, { map: labelTex(520, 740, c, [{ t: 'سردي', y: 290, font: HJ(250, 700), color: '#ffe9c9', align: 'center', rtl: true }, { t: 'SARDI', y: 520, font: HJ(104, 600), color: '#ffe9c9', align: 'center' }, { t: 'كتابك، ملخّصًا بصوت', y: 632, font: HJ(56, 500), color: '#ffcfa8', align: 'center', rtl: true }]) }), b, 0, h + .0003, 0, -Math.PI / 2);
   });
   const hp = new THREE.Group(); hp.position.set(0, .07, 0); hp.rotation.set(0, .5, 0); s.add(hp);
   add(new THREE.TorusGeometry(.085, .0075, 8, 36, Math.PI), stdM('#e9e4da', .35), hp, 0, .012, 0, -Math.PI / 2);

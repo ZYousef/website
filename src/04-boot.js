@@ -62,19 +62,18 @@ function gpuStart() { // the canvas and its context, made while the code is stil
 
 /* ───────────────────────── fetching the room ───────────────────────── */
 const ROOM_JS = ['vendor/three-room.min.js', 'base.js', 'desk.js', 'live.js']; // index.html's first script has asked for these already
-// What the code will want as soon as it's here (itex in 10, readBake in 35) is asked for ahead of it, once the still picture has
-// arrived. The browser unpacks these pictures on a thread of its own (createImageBitmap), so the page doesn't stop for them.
-const WARM = {}, bitmap = url => fetch(url, { priority: 'low' }).then(r => r.ok ? r.blob() : Promise.reject(new Error(url))).then(b => createImageBitmap(b));
-const roomImg = n => WARM[n] ??= (WARM.avif ? bitmap(asset(`room/${n}.avif`)).catch(() => bitmap(asset(`room/${n}.webp`))) : bitmap(asset(`room/${n}.webp`))); // (every picture for the room comes as both; AVIF is half the size)
-function warmUp() {
-  if (WARM.bake) return; WARM.avif = /\.avif/.test(still.querySelector('img')?.currentSrc); WARM.bake = fetch(asset('room/light.bin'), { priority: 'low' }).catch(() => null);
-  for (const n of ['walnut', 'lime', 'light', 'diploma-ms', 'diploma-bs', `view-${DAY.t ? 'day' : 'night'}`]) roomImg(n).catch(() => { });
-}
+// So has it for what the code will want as soon as it's here (itex in 10, readBake in 35), in browsers that then still send the
+// picture first; in others that waits for the picture. The browser unpacks these pictures on a thread of its own
+// (createImageBitmap), so the page doesn't stop for them.
+const later = n => fetch(asset(n), { priority: 'low' }), unpack = p => p.then(r => r.ok ? r.blob() : Promise.reject(new Error(r.url))).then(b => createImageBitmap(b));
+const roomFile = n => ROOM[n] ??= later('room/' + (n.includes('.') ? n : n + ROOM.ext)), PICS = {}; // (nearly every picture for the room comes as both; AVIF is half the size)
+const roomImg = n => PICS[n] ??= n.includes('.') ? unpack(roomFile(n)) : unpack(roomFile(n)).catch(() => unpack(later(`room/${n}.webp`)));
+function warmUp() { for (const n of ROOM.first) (n === 'light.bin' ? roomFile : roomImg)(n).catch(() => { }); }
 const loadJS = name => new Promise((ok, no) => { const s = document.createElement('script'); s.src = asset(name); s.async = false; s.onload = () => ok(); s.onerror = () => { s.remove(); no(new Error(name)); }; document.head.append(s); }); // (in order)
 const roomAt = k => $('#load').style.setProperty('--at', k); // the line along the top of the bar, 0 to 1
 async function loadRoom(tries = 2) {
   if (!gpuStart()) return roomStill();
-  setRoom('loading'); let n = 0; roomAt(.06); const im = still.querySelector('img'); if (im && !im.complete) { im.addEventListener('load', warmUp); im.addEventListener('error', warmUp); setTimeout(warmUp, 1500); } else warmUp();
+  setRoom('loading'); let n = 0; roomAt(.06); const im = still.querySelector('img'); if (im && !im.complete && !ROOM.light) { im.addEventListener('load', warmUp); im.addEventListener('error', warmUp); setTimeout(warmUp, 1500); } else warmUp();
   try { await Promise.all(ROOM_JS.map(f => loadJS(f).then(() => roomAt(.06 + .12 * ++n)))); }
   catch (e) { GPU.canvas.remove(); if (tries && !window.THREE) setTimeout(loadRoom, 4000, tries - 1); else roomFailed(e.message); } // (a lost connection: try again in a moment)
 }

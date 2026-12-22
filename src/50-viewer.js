@@ -268,7 +268,7 @@ function cvDragEnd() { const D = CV.drag; CV.drag = null; if (D.moved) { CV.undo
 function cvNoteCard(g, n, W) { // a note as a card on a canvas W px across: what the downloaded copy shows
   const pad = CV_NOTE.pad * W, fs = CV_NOTE.font * W, w = CV_NOTE.w * W, x = n.x * W, y = n.y * W, text = n.text.trim(), maxW = w - 2 * pad;
   const rtl = /^[^A-Za-z֐-ࣿ]*[֐-ࣿ]/.test(text); g.direction = rtl ? 'rtl' : 'ltr';
-  g.font = `400 ${fs}px "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif`; const lines = [];
+  g.font = `400 ${fs}px "IBM Plex Sans", sans-serif`; const lines = [];
   for (const par of text.split('\n')) {
     let line = '';
     for (let word of par.split(' ')) {
@@ -292,7 +292,7 @@ const cvLib = () => window.PDFLib ? Promise.resolve(window.PDFLib) : (CV.lib ??=
 async function cvLayer(i, kind, W, H) { // page i's highlights or notes as a PNG three times the PDF page's size in points
   const c = document.createElement('canvas'); c.width = Math.round(W * 3); c.height = Math.round(H * 3); const g = c.getContext('2d'), m = CV.marks.pages[i];
   if (kind === 'ink') cvInk(g, m.strokes, c.width);
-  else { try { await Promise.all(['400 40px "IBM Plex Sans"', '400 40px "IBM Plex Sans Arabic"'].map(f => document.fonts.load(f))); } catch (e) { } m.notes.filter(n => n.text.trim()).forEach(n => cvNoteCard(g, n, c.width)); }
+  else { try { await Promise.all(['A', 'ي'].map(c => document.fonts.load('400 40px "IBM Plex Sans"', c))); } catch (e) { } m.notes.filter(n => n.text.trim()).forEach(n => cvNoteCard(g, n, c.width)); }
   return new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
 }
 // the quick download: straight away, unless there are marks, when it asks whether to put them on the copy

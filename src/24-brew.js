@@ -6,8 +6,10 @@ function drawLed(txt, col = '#ffad5c') {
   const t = ledTiny.getContext('2d', { willReadFrequently: true }); t.fillStyle = '#000'; t.fillRect(0, 0, 48, 14);
   t.fillStyle = '#fff'; t.font = '600 17px Handjet, monospace'; t.textBaseline = 'middle'; t.textAlign = 'center'; t.fillText(txt, 24, 8);
   const d = t.getImageData(0, 0, 48, 14).data, { c, t: tex } = OBJ.xbLed, g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); const cw = c.width / 48, ch = c.height / 14;
-  for (let y = 0; y < 14; y++) for (let x = 0; x < 48; x++) { const on = d[(y * 48 + x) * 4] > 100; g.fillStyle = on ? col : '#0d0d0d'; g.beginPath(); g.arc(x * cw + cw / 2, y * ch + ch / 2, Math.min(cw, ch) * .36, 0, 7); g.fill(); }
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); const cw = c.width / 48, ch = c.height / 14, r = Math.min(cw, ch) * .36;
+  for (const on of [false, true]) { // (all the dots of a colour in one go: filling them one by one takes fifty times as long)
+    g.fillStyle = on ? col : '#0d0d0d'; g.beginPath(); for (let i = 0; i < 48 * 14; i++) if (d[i * 4] > 100 === on) { const x = (i % 48 + .5) * cw, y = ((i / 48 | 0) + .5) * ch; g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); } g.fill();
+  }
   tex.needsUpdate = true;
 }
 // Points of light that aren't lit: the Bluetooth hop and the steam. Each has a place, a size in metres and a strength.
@@ -20,7 +22,7 @@ function dots(n, color, soft = 0) {
 }
 const ptScaleU = { value: 800 }, BT = { n: 44, curve: null, pts: null }; let steam = null; // (ptScaleU: pixels per metre at 1 m, set by frame(), 35)
 part(() => {
-  drawLed('93°'); BT.pts = dots(BT.n + 40, [.35, .7, 1]); steam = dots(9, [.34, .32, .30], 1); // (35 puts them in the room once it's up)
+  BT.pts = dots(BT.n + 40, [.35, .7, 1]); steam = dots(9, [.34, .32, .30], 1); // (35 puts them in the room once it's up)
 });
 function buildArc() {
   OBJ.phone.updateWorldMatrix(true, true); OBJ.xbloom.updateWorldMatrix(true, true);

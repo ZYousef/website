@@ -88,7 +88,7 @@ uniform sampler2D map,emap; uniform float kind,mK,eK; uniform vec4 uT[4],uAt; un
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP), alb=vC.rgb, own=vec3(0.); vec4 L=vL; float r=vS.x, a=1.;
   if(kind<.5){ // an object: the corners' colour, under a picture (map) and with one that glows by itself (emap) if it has them
-    vec4 t=TEX(map,vUv); alb*=mix(vec3(1.),t.rgb,mK); a=mix(1.,t.a,mK); own=vC.rgb*vC.a*vC.a*40.+TEX(emap,vUv).rgb*eK;
+    vec2 q=uAt.xy+vec2(vUv.x,1.-vUv.y)*uAt.zw; vec4 t=texture2D(map,q); alb*=mix(vec3(1.),t.rgb,mK); a=mix(1.,t.a,mK); own=vC.rgb*vC.a*vC.a*40.+texture2D(emap,q).rgb*eK; // (uAt: which part of the picture)
   } else if(kind<2.5){ // the walnut and the limewash: a picture of the surface laid over it by position, and its light from another
     vec2 p=kind<1.5?vP.xz:vP.xy;
     if(kind<1.5){ vec3 w=TEX(map,vec2(p.x/2.4+.5,p.y/.95+.574)).rgb; alb=w*uTint; r=mix(.30,.46,w.r*1.6); }
@@ -104,9 +104,10 @@ void main(){
 // The one material of everything in the room that's lit, so the graphics chip has a single big shader to get ready: colour,
 // roughness and light come with the corners. k: what an object adds to that (map, emap, eK: how bright), or, for the few big
 // surfaces (12), which kind it is and the rest of the numbers above.
-const NO_TILES = [0, 1, 2, 3].map(() => new THREE.Vector4());
-const roomMat = (k = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, kind: { value: k.kind ?? 0 }, map: { value: k.map ?? null }, mK: { value: k.map ? 1 : 0 }, emap: { value: k.emap ?? null }, eK: { value: k.emap ? k.eK ?? 1 : 0 },
-  uT: { value: k.tiles ?? NO_TILES }, uAt: { value: new THREE.Vector4(...k.at ?? []) }, uTint: { value: new THREE.Color(...k.tint ?? [1, 1, 1]) } }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FRAG, ...o });
+const NO_TILES = [0, 1, 2, 3].map(() => new THREE.Vector4()), picU = p => p?.u ?? { value: p ?? null }, picAt = p => p?.at ?? [0, 0, 1, 1]; // (a picture is a texture or, from labelTex (10), a part of the one with all the labels)
+const roomMat = (k = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, kind: { value: k.kind ?? 0 }, map: picU(k.map), mK: { value: k.map ? 1 : 0 }, emap: picU(k.emap), eK: { value: k.emap ? k.eK ?? 1 : 0 },
+  uT: { value: k.tiles ?? NO_TILES }, uAt: { value: new THREE.Vector4(...k.at ?? picAt(k.map ?? k.emap)) }, uTint: { value: new THREE.Color(...k.tint ?? [1, 1, 1]) } }, vertexShader: VERT, fragmentShader: SHOW + LIGHT + FRAG, ...o });
+const wear = (m, key, p) => { m.uniforms[key] = picU(p); m.uniforms.uAt.value.set(...picAt(p)); }; // another picture for something that has one
 const PLAIN = roomMat(), HOLD = PLAIN; // (HOLD: what a part wears until settle() dresses it)
 early(PLAIN, SPECK, speck({ position: [3], normal: [4, Int8Array], aC: [4, Uint8Array], aS: [4, Uint8Array], aL: [4, Uint8Array] })); // (single things, and the joined meshes settle() makes)
 // a flat colour that isn't lit (LEDs, the bulb); m.color is its colour, brighter than 1 allowed

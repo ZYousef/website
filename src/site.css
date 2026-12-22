@@ -12,12 +12,12 @@
 :root{color-scheme:dark;--ink:#0a0d1a;--card:#0d1226;--text:#e8ecff;--dim:#9aa6d6;--line:#28315a;--on:#0a0d1a;
   --red:#ff5b4a;--green:#35d267;--yellow:#ffd91f;--cyan:#3fdcff;--white:#f3f6ff;--blue:#2a45e8;
   --red-t:#ff7a6b;--green-t:#46dd77;--yellow-t:#ffdf45;--cyan-t:#5ce2ff;--white-t:#f3f6ff;--blue-t:#93a4ff;
-  --bar:64px;--side:min(430px,38vw);--tv:Handjet,ui-monospace,monospace;--ease:cubic-bezier(.2,.8,.2,1)}
+  --bar:64px;--side:min(430px,38vw);--tv:Handjet,ui-monospace,monospace;--read:"IBM Plex Sans",system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
 html.day{color-scheme:light;--ink:#f2f6f4;--card:#fafcfb;--text:#0d2a33;--dim:#4b6670;--line:#c3d3d1;--white:#0d2a33;
   --red-t:#bf3420;--green-t:#137038;--yellow-t:#7d5b00;--cyan-t:#07688a;--white-t:#0d2a33;--blue-t:#2a45e8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:16px/1.55 var(--tv);-webkit-text-size-adjust:100%}
 a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 svg{display:block;width:22px;height:22px;fill:currentColor;shape-rendering:crispEdges}
@@ -49,7 +49,7 @@ svg{display:block;width:22px;height:22px;fill:currentColor;shape-rendering:crisp
 .brand{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 30px 0 26px;text-align:start;white-space:nowrap}
 [dir=rtl] .brand{padding:0 26px 0 30px}
 .brand b{font:600 29px/.9 var(--tv);letter-spacing:.005em}
-.brand span{font-size:12.5px;line-height:1.1;color:var(--dim)}
+.brand span{font:500 17px/1 var(--tv);color:var(--dim)}
 nav{display:flex;flex:1 1 auto;justify-content:flex-end}
 nav button{position:relative;flex:0 1 142px;font:500 25px/1 var(--tv);isolation:isolate}
 nav button::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:5px;background:var(--k);transition:height .2s steps(5)}
@@ -68,21 +68,24 @@ html:not([data-room=loading]) #load{opacity:0}
 #top button:disabled{opacity:.45;cursor:progress}
 #top b{font:500 21px/1 var(--tv);padding:0 11px}
 #bLang{order:9}
+#bLang svg{width:30px;height:12.5px;fill:none;stroke:currentColor;stroke-width:12;stroke-linecap:square}
+html:not([data-room=ready]) :is(#bTape,#bSound,#bRes){display:none} /* (only the live room has these; they come in before the others, so nothing moves) */
 #top #bMore,#top span{display:none}
 #bTape{color:var(--red-t)!important}
 #controls [aria-pressed=true]{color:var(--green-t)}
 @media (hover:hover){#top button:not(:disabled):hover{background:var(--text);color:var(--ink)!important}}
 body.lofi #bSound,body.lofi #bRes,body.lofi #bTape{display:none}
 body.lofi #bLofi{padding:0 14px 0 10px;gap:9px}body.lofi #bLofi span{display:inline;font:500 21px/1 var(--tv)}
-#hint{position:fixed;z-index:6;inset-inline-start:0;bottom:calc(var(--bar) + 18px);margin:0;padding:9px 16px 10px 26px;max-width:min(560px,56vw);background:var(--ink);color:var(--text);font-size:14px;line-height:1.4;transition:opacity .4s,translate .4s var(--ease)}
+#hint{position:fixed;z-index:6;inset-inline-start:0;bottom:calc(var(--bar) + 18px);margin:0;padding:9px 16px 10px 26px;max-width:min(560px,56vw);background:var(--ink);color:var(--text);font:500 20px/1.15 var(--tv);transition:opacity .4s,translate .4s var(--ease)}
 [dir=rtl] #hint{padding:9px 26px 10px 16px}
 #hint.gone{opacity:0;translate:-24px 0;pointer-events:none}
 [dir=rtl] #hint.gone{translate:24px 0}
 #load3d{position:fixed;z-index:6;inset-inline-start:0;bottom:calc(var(--bar) + 84px);padding:0 18px 0 26px;min-height:48px;background:var(--blue);color:#fff;font:500 23px/1 var(--tv)}
 #tag{position:fixed;left:0;top:0;z-index:30;pointer-events:none;padding:8px 13px 9px;background:var(--ink);color:var(--text);font:500 23px/1 var(--tv);white-space:nowrap;opacity:0;transition:opacity .12s}
-#tag small{display:block;margin-top:5px;font:400 12.5px/1.2 "IBM Plex Sans",system-ui,sans-serif;color:var(--dim)}
+#tag small{display:block;margin-top:5px;font:400 18px/1 var(--tv);color:var(--dim)}
 
 /* ───── the panel ───── */
+#panel,#lofi,.plain{font-family:var(--read)} /* (nothing outside these and the résumé viewer is set in it: the opening view then needn't wait for the font) */
 #panel{position:fixed;z-index:10;inset:0 auto var(--bar);inset-inline-end:0;width:var(--side);background:var(--card);transform:translateX(101%);visibility:hidden;transition:transform .42s var(--ease),visibility 0s .42s}
 [dir=rtl] #panel{transform:translateX(-101%)}
 #panel.open,[dir=rtl] #panel.open{transform:none;visibility:visible;transition:transform .42s var(--ease)}
@@ -170,10 +173,10 @@ body.out #hint{opacity:0}
   .d{display:none}.m{display:inline}
   #bar{padding-bottom:env(safe-area-inset-bottom)}
   nav button{flex:1 1 0;font-size:clamp(18px,5.4vw,22px)}
-  .brand{position:fixed;top:calc(12px + env(safe-area-inset-top));inset-inline-start:0;padding:8px 13px 9px 16px;background:var(--ink)}
-  [dir=rtl] .brand{padding:8px 16px 9px 13px}
-  .brand b{font-size:25px}.brand span{font-size:12px}
-  .cv{position:fixed;top:calc(66px + env(safe-area-inset-top));inset-inline-start:0;height:42px;padding:0 14px 0 16px;font-size:21px;transition:translate .35s var(--ease)}
+  .brand{position:fixed;top:calc(12px + env(safe-area-inset-top));inset-inline-start:0;height:58px;padding:0 13px 1px 16px;background:var(--ink)}
+  [dir=rtl] .brand{padding:0 16px 1px 13px}
+  .brand b,[dir=rtl] .brand b{font-size:25px}.brand span{font-size:16px}
+  .cv{position:fixed;top:calc(76px + env(safe-area-inset-top));inset-inline-start:0;height:42px;padding:0 14px 0 16px;font-size:21px;transition:translate .35s var(--ease)}
   [dir=rtl] .cv{padding:0 16px 0 14px}
   body.open .cv{translate:-110% 0}[dir=rtl] body.open .cv{translate:110% 0}
   #top{top:calc(12px + env(safe-area-inset-top));inset-inline-end:12px}
@@ -182,9 +185,10 @@ body.out #hint{opacity:0}
   #controls{position:absolute;top:50px;inset-inline-end:0;flex-direction:column;gap:0;width:max-content;min-width:216px;background:var(--ink);visibility:hidden;opacity:0;translate:0 -8px;transition:opacity .16s,translate .16s,visibility 0s .16s}
   #controls.on{visibility:visible;opacity:1;translate:none;transition:opacity .16s,translate .16s}
   #controls button{justify-content:flex-start;gap:13px;padding:0 15px;height:50px}
-  #controls span{display:inline;font-size:15px}#controls b{display:none}
+  #controls span{display:inline;font:500 21px/1 var(--tv)}#controls b{display:none}
   #controls button+button{border-top:1.5px solid var(--line)}
-  #hint{inset-inline:12px;bottom:calc(var(--bar) + 12px);max-width:none;padding:9px 14px 10px;text-align:center;font-size:13px}
+  #controls :is(#bSound,#bRes){order:1}
+  #hint{inset-inline:12px;bottom:calc(var(--bar) + 12px);max-width:none;padding:9px 14px 10px;text-align:center;font-size:18px}
   [dir=rtl] #hint{padding:9px 14px 10px}
   #hint.gone,[dir=rtl] #hint.gone{translate:0 14px}
   #load3d{inset-inline-start:12px;bottom:calc(var(--bar) + 84px);padding:0 16px}

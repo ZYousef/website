@@ -14,7 +14,8 @@
 //   own, else English. Arabic reads right to left.
 // · Day or night: the sun/moon button's choice for this visit, else the system's light/dark setting.
 // · The still picture of the room for all that (tools/stills.mjs), asked for before anything else, and the 3D room behind it,
-//   which the browser fetches when it has nothing more urgent to do.
+//   which the browser fetches when it has nothing more urgent to do: its scripts, and its light and surfaces (ROOM: the answers
+//   to those, for src/04-boot.js). All in the first round, as every further one costs a trip to the server and back.
 (function () {
   var H = {/*hashes*/}, d = document.documentElement, l = 'en', day, net = navigator.connection;
   window.asset = function (n) { return 'a/' + (H[n] ? n.replace(/(\.\w+)$/, '.' + H[n] + '$1') : n); };
@@ -27,11 +28,15 @@
   } catch (e) {}
   day = day ? day === 'day' : matchMedia('(prefers-color-scheme: light)').matches;
   d.lang = l; d.dir = l === 'ar' ? 'rtl' : 'ltr'; if (day) { d.className = 'day'; document.querySelector('meta[name=theme-color]').content = '#f2f6f4'; }
-  function ask(n, as, more) { var k = document.createElement('link'); k.rel = 'preload'; k.as = as; k.href = asset(n); for (var i in more) k.setAttribute(i, more[i]); document.head.appendChild(k); }
+  function ask(n, as, more) { var k = document.createElement('link'); k.rel = 'preload'; k.as = as; k.href = asset(n); for (var i in more) k.setAttribute(i, more[i]); document.head.appendChild(k); return k; }
   var bar = innerWidth <= 760 ? 58 : 64, still = window.STILL = 'room/still-' + (day ? 'day' : 'night') + '-' + (innerWidth / (innerHeight - bar) < .9 ? 'tall' : 'wide') + '-' + l;
-  ask(still + '.avif', 'image', { type: 'image/avif', fetchpriority: 'high' });
-  ask('fonts/handjet-' + (l === 'ar' ? 'arabic' : 'latin') + '.woff2', 'font', { type: 'font/woff2', crossorigin: '' });
-  if (!(net && net.saveData)) ['vendor/three-room.min.js', 'base.js', 'desk.js', 'live.js'].forEach(function (n) { ask(n, 'script', { fetchpriority: 'low' }); });
+  var order = 'fetchPriority' in ask(still + '.avif', 'image', { type: 'image/avif', fetchpriority: 'high' }); // (an older browser would fetch it all side by side, so there the light and surfaces wait for the picture: 04)
+  (l === 'ar' ? ['arabic', 'latin'] : ['latin']).forEach(function (n) { ask('fonts/handjet-' + n + '.woff2', 'font', { type: 'font/woff2', crossorigin: '' }); });
+  window.ROOM = { ext: window.CSS && CSS.supports('overscroll-behavior:none') ? '.avif' : '.webp', // (Safari learnt both in version 16)
+    first: ['light.bin', 'labels.webp', 'walnut', 'lime', 'light', 'view-' + (day ? 'day' : 'night'), 'satellite', 'diploma-ms', 'diploma-bs'] };
+  if (net && net.saveData) return;
+  ['vendor/three-room.min.js', 'base.js', 'desk.js', 'live.js'].forEach(function (n) { ask(n, 'script', { fetchpriority: 'low' }); });
+  if (order) ROOM.first.forEach(function (n) { ROOM[n] = fetch(asset('room/' + (n.indexOf('.') > 0 ? n : n + ROOM.ext)), { priority: 'low' }); });
 })();
 </script>
 <link rel="stylesheet" href="src/site.css">
@@ -58,13 +63,13 @@
 <p id="hint"></p>
 <button id="load3d" type="button" hidden></button>
 <div id="top">
-  <button id="bLang" type="button" lang="ar" title="اقرأ الموقع بالعربية"><b>عربي</b></button>
+  <button id="bLang" type="button" lang="ar" title="اقرأ الموقع بالعربية"><b><svg viewBox="9 -51 247 102" aria-hidden="true"><path d="M15 -25v40M25 25h50M40 45h0M60 45h0M65 -5h60M85 5v10M115 15h0M135 -45v30M165 25h0M170 15h0M175 5h0M180 -35v20M180 -5h60M210 -35v20M220 -45h20M250 -15h0"/></svg></b></button>
   <button id="bMore" type="button" aria-expanded="false" aria-controls="controls"></button>
   <div id="controls">
     <button id="bTape" type="button" hidden></button>
-    <button id="bDay" type="button"></button>
     <button id="bSound" type="button" aria-pressed="false" disabled></button>
     <button id="bRes" type="button" disabled></button>
+    <button id="bDay" type="button"></button>
     <button id="bLofi" type="button" aria-pressed="false"></button>
   </div>
 </div>

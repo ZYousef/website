@@ -62,10 +62,14 @@ function early(mat, ...geos) {
   const s = new THREE.Scene(); for (const g of geos.length ? geos : [SPECK]) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; s.add(m); }
   renderer.compile(s, camera); EARLY.push([mat, s]);
 }
-function specks() { // (between the steps of building) once they're all ready: first ask what each one needs to be fed, as that waits for the chip, then draw
-  if (!EARLY.length || !EARLY.every(([m]) => programOf(m).isReady())) return; const go = EARLY.splice(0);
-  for (const [m] of go) { programOf(m).getUniforms(); programOf(m).getAttributes(); } for (const [, s] of go) renderer.render(s, camera);
+let feeding = null; // (the chip is still busy with the last ones: a fence)
+function specks() { // called between the steps of building: draws with whatever has become ready, never waiting for the chip
+  if (feeding) { const g = renderer.getContext(); if (g.getSyncParameter(feeding, g.SYNC_STATUS) !== g.SIGNALED) return; g.deleteSync(feeding); feeding = null; }
+  const go = EARLY.filter(([m]) => programOf(m).isReady()); if (!go.length) return;
+  for (const e of go) { EARLY.splice(EARLY.indexOf(e), 1); const p = programOf(e[0]); p.getUniforms(); p.getAttributes(); } // (first ask what each needs to be fed: the chip can only answer until it has started on the drawing)
+  for (const [, s] of go) renderer.render(s, camera); const g = renderer.getContext(); feeding = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
 }
+const allFed = () => new Promise(r => { (function look() { specks(); if (EARLY.length || feeding) setTimeout(look, 6); else r(); })(); });
 
 /* ───────────────────────── textures ───────────────────────── */
 // Pictures and canvases go to the graphics chip as they are, top row first (turning them over would cost time on the page's
@@ -78,24 +82,36 @@ function texOf(img, { srgb = true, rep = null } = {}) {
 }
 const pen = c => c.getContext('2d', { willReadFrequently: true }); // (makes the browser draw it with the processor: the graphics chip has its hands full with shaders while the room is built, and drawing through it would mean waiting for them)
 function ctex(w, h, draw, o) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(pen(c), w, h); return texOf(c, o); }
-// a picture file from assets/ (for one in room/, its name without the .avif or .webp): the texture is there at once and fills in
-// when the file arrives
+// a picture file from assets/ (for one in room/ that comes as both, its name without the .avif or .webp): the texture is there at
+// once and fills in when the file arrives
 const LOADS = []; // what the first view needs before it can be shown (35 waits for these)
 function itex(name, o = {}) {
-  warmUp(); const t = texOf(null, o), p = (name.startsWith('room/') ? roomImg(name.slice(5)) : bitmap(asset(name))).then(im => {
+  const t = texOf(null, o), p = (name.startsWith('room/') ? roomImg(name.slice(5)) : unpack(later(name))).then(im => {
     t.image = im; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; o.then?.(im); // (once the graphics chip has it, the copy here can go)
   }).catch(() => { });
   if (!o.later) LOADS.push(p); return t;
 }
-function labelTex(w, h, bg, lines, { font = '600 64px "IBM Plex Sans"', color = '#111', align = 'left', pad = 24 } = {}) {
-  return ctex(w, h, g => {
-    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+// some come small, enough for the view of the whole room, and sharp once their object has been picked (goTo, 31)
+const sharpUpClose = (obj, mesh, name) => { obj.userData.sharp = () => { obj.userData.sharp = null; const t = itex(name, { later: true, then: () => wear(mesh.material, 'map', t) }); }; };
+// What's written on the things in the room: `lines` on a w × h background (a line can also be a bar: { rect: [x, y, w, h] }).
+// Drawing them all takes a phone the better part of a second, so they come ready-made in one picture (room/labels.webp, made
+// by tools/labels.mjs), where LABELS (13) finds each by a checksum of what it says. One that has changed since is drawn here instead.
+const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+const SHEET = { value: null }; // that picture, as a uniform all the materials with a label share
+function labelTex(w, h, bg, lines, { font = '600 64px "IBM Plex Sans"', color = '#111', align = 'left', pad = 24 } = {}) { // returns a texture, or { u: SHEET, at: its place there }
+  let key = 2166136261; for (const c of JSON.stringify([w, h, bg, lines, font, color, align, pad])) key = Math.imul(key ^ c.codePointAt(), 16777619) >>> 0;
+  if (LABELS[key] && !window.LABELED) { SHEET.value ??= itex('room/labels.webp'); return { u: SHEET, at: LABELS[key] }; }
+  const c = document.createElement('canvas'), t = texOf(c); c.width = w; c.height = h; window.LABELED?.push([key, c, bg]); // (LABELED: tools/labels.mjs collects them)
+  LOADS.push(within(Promise.all(lines.map(l => l.t && document.fonts.load(l.font || font, l.t))), 6000).then(() => {
+    const g = pen(c); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
     lines.forEach(l => {
-      g.font = l.font || font; g.fillStyle = l.color || color; g.textAlign = l.align || align; g.direction = l.rtl ? 'rtl' : 'ltr'; g.textBaseline = 'middle';
-      const x = (l.align || align) === 'center' ? w / 2 : (l.align || align) === 'right' ? w - pad : pad;
-      g.fillText(l.t, l.x ?? x, l.y);
+      g.fillStyle = l.color || color; if (l.rect) return g.fillRect(...l.rect);
+      const al = l.align || align; g.font = l.font || font; g.textAlign = al; g.direction = l.rtl ? 'rtl' : 'ltr'; g.textBaseline = 'middle';
+      g.fillText(l.t, l.x ?? (al === 'center' ? w / 2 : al === 'right' ? w - pad : pad), l.y);
     });
-  });
+    t.needsUpdate = true;
+  }));
+  return t;
 }
 
 /* ───────────────────────── groups / picking ───────────────────────── */

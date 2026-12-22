@@ -108,11 +108,12 @@ const LOFI_SEC = { skills: 't-skills', work: 't-experience', projects: 't-projec
 function lofiGo(id) { const el = LOFI_SEC[id.startsWith('job-') ? 'work' : id] && document.getElementById(LOFI_SEC[id.startsWith('job-') ? 'work' : id]), box = $('#lofi'); box.scrollTo({ top: el ? el.getBoundingClientRect().top + box.scrollTop - 24 : 0, behavior: reduced ? 'auto' : 'smooth' }); }
 
 /* ───────────────────────── the words around the room ───────────────────────── */
+const LANG_AR = $('#bLang').innerHTML; // (the word عربي, drawn, so an English page needn't fetch the Arabic letters for it)
 function chromeUI() { // the bar, the small buttons, the hint and the labels, in the site's language (index.html has them in English)
   const ar = inAr(), S = siteL();
   $('.brand').innerHTML = `<b>${esc(ar ? SITE.ar : SITE.name)}</b><span>${esc(S.role)}</span>`; $('.brand').setAttribute('aria-label', tr('brand'));
   $('nav').setAttribute('aria-label', tr('nav')); document.querySelectorAll('nav [data-go]').forEach(b => b.textContent = tr('nav.' + b.dataset.go)); $('#bar [data-cv]').textContent = tr('cv.view');
-  const L = $('#bLang'); L.innerHTML = `<b>${tr('lang.btn')}</b>`; L.lang = ar ? 'en' : 'ar'; L.title = tr('lang.title'); L.setAttribute('aria-label', tr('lang.title'));
+  const L = $('#bLang'); L.innerHTML = ar ? `<b>${tr('lang.btn')}</b>` : LANG_AR; L.lang = ar ? 'en' : 'ar'; L.title = tr('lang.title'); L.setAttribute('aria-label', tr('lang.title'));
   $('#hint').innerHTML = `<span class="d">${tr('hint.d')}</span><span class="m">${tr('hint.m')}</span>`;
   panel.setAttribute('aria-label', tr('panel')); $('#lofi').setAttribute('aria-label', tr('text'));
   const put = (id, icon, label, title) => { const b = $(id); b.innerHTML = `${icon}<span>${label}</span>`; b.setAttribute('aria-label', label); b.title = title ?? label; };

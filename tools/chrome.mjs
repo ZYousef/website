@@ -22,9 +22,10 @@ export async function openDist() {
   const s = http.createServer((q, r) => fs.readFile(path.join(root, 'dist', path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')), (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': TYPES[path.extname(q.url.split('?')[0]).slice(1) || 'html'] ?? 'application/octet-stream' }); r.end(e ? 'not found' : b); }));
   await new Promise(r => s.listen(0, r)); return { url: `http://localhost:${s.address().port}/`, stop: () => s.close() };
 }
-// a page of the site with the live room up and running (add to the address with `extra`, such as '&lang=ar')
-export async function openRoom(browser, url, { extra = '', viewport = { width: 1280, height: 800 }, ...o } = {}) {
-  const page = await browser.newPage({ viewport, ...o }); page.on('pageerror', e => console.error('page error:', e.message));
+// a page of the site with the live room up and running (add to the address with `extra`, such as '&lang=ar'; first: a script to run
+// before the site's own)
+export async function openRoom(browser, url, { extra = '', first = '', viewport = { width: 1280, height: 800 }, ...o } = {}) {
+  const page = await browser.newPage({ viewport, ...o }); page.on('pageerror', e => console.error('page error:', e.message)); if (first) await page.addInitScript(first);
   await page.goto(`${url}?3d${extra}`); await page.waitForFunction(() => ['ready', 'failed'].includes(document.documentElement.dataset.room), null, { timeout: 120000 });
   if (await page.evaluate(() => document.documentElement.dataset.room) !== 'ready') throw new Error('The 3D room did not start'); return page;
 }
