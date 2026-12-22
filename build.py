@@ -76,6 +76,11 @@ def build():
         for name, js in code.items():
             r = subprocess.run(['node', '--check', '-'], input=js, capture_output=True, text=True)
             if r.returncode: sys.exit(f'Syntax error in src/ ({name}; line numbers count through its files joined in order):\n' + r.stderr)
+        # all the scripts share one scope, together with the names index.html puts on window: with the same name in two of them,
+        # one script wouldn't run, or would quietly hide what the other needs
+        given = sorted(set(re.findall(r'window\.(\w+) = ', (root / 'index.html').read_text(encoding='utf-8'))))
+        r = subprocess.run(['node', '--check', '-'], input=f"'use strict'; let {', '.join(given)};\n" + ''.join(code.values()), capture_output=True, text=True)
+        if r.returncode: sys.exit('The same name is used twice across src/ (or is one of these, which index.html sets: ' + ', '.join(given) + '):\n' + r.stderr)
     resume_pages(root)  # the résumé on the desk: its pages as pictures, redrawn when resume.pdf changes
     resume_words(root)  # and where its words sit, for the viewer's highlighter
     jobs = {**{n: ('js', js) for n, js in code.items()}, 'viewer.css': ('css', (root / 'src/viewer.css').read_text(encoding='utf-8')), 'site.css': ('css', (root / 'src/site.css').read_text(encoding='utf-8'))}

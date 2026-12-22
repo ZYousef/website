@@ -105,7 +105,7 @@ function buildLofi() { // the text version, in the site's language: the same wor
 }
 // in the text version the keys scroll the page instead of flying the camera
 const LOFI_SEC = { skills: 't-skills', work: 't-experience', projects: 't-projects', education: 't-education', awards: 't-awards', contact: 't-contact' };
-function lofiGo(id) { const el = LOFI_SEC[id.startsWith('job-') ? 'work' : id] && document.getElementById(LOFI_SEC[id.startsWith('job-') ? 'work' : id]), box = $('#lofi'); box.scrollTo({ top: el ? el.getBoundingClientRect().top + box.scrollTop - 24 : 0, behavior: reduced ? 'auto' : 'smooth' }); }
+function lofiGo(id) { const el = LOFI_SEC[id.startsWith('job-') ? 'work' : id] && document.getElementById(LOFI_SEC[id.startsWith('job-') ? 'work' : id]), box = $('#lofi'); box.scrollTo({ top: el ? el.getBoundingClientRect().top + box.scrollTop - box.clientTop - 10 : 0, behavior: reduced ? 'auto' : 'smooth' }); }
 
 /* ───────────────────────── the words around the room ───────────────────────── */
 const LANG_AR = $('#bLang').innerHTML; // (the word عربي, drawn, so an English page needn't fetch the Arabic letters for it)

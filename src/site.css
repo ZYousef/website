@@ -135,9 +135,9 @@ html:not([data-room=ready]) .live{display:none}
 body.out #hint{opacity:0}
 
 /* ───── the text version ───── */
-#lofi{position:fixed;z-index:8;inset:0 0 var(--bar);overflow:auto;overscroll-behavior:contain;background:var(--ink);display:none}
+#lofi{position:fixed;z-index:8;inset:0 0 var(--bar);overflow:auto;overscroll-behavior:contain;background:var(--ink);border-top:74px solid var(--ink);display:none} /* (the border: a clear strip for the buttons, or on a phone the name, so the text doesn't run between them) */
 #lofi.on{display:block}
-#lofiWrap{max-width:1180px;margin:0 auto;padding:clamp(76px,9vw,128px) max(4vw,20px) 100px}
+#lofiWrap{max-width:1180px;margin:0 auto;padding:clamp(2px,calc(9vw - 74px),54px) max(4vw,20px) 100px}
 .lead{margin-bottom:clamp(48px,7vw,96px)}
 .lead h1{margin:0 0 0 -.03em;font:600 clamp(64px,12.4vw,184px)/.78 var(--tv);letter-spacing:-.015em}
 [dir=rtl] .lead h1{margin:0 -.03em 0 0;line-height:.95;letter-spacing:0}
@@ -208,7 +208,7 @@ body.out #hint{opacity:0}
   body.peek #panel::after{content:"";position:absolute;inset:auto 0 0;height:30px;background:linear-gradient(transparent,var(--card));pointer-events:none}
   #panel.mini,[dir=rtl] #panel.mini{inset:auto 0 var(--bar);width:auto;max-height:none}
   #panel.mini .grab{display:none}#panel.mini::after{display:none}#panel.mini .band{padding:11px 18px 13px}#panel.mini .pg{margin-bottom:7px}#panel.mini h2{font-size:31px}
-  #lofiWrap{padding-top:calc(134px + env(safe-area-inset-top))}
+  #lofi{border-top-width:calc(82px + env(safe-area-inset-top))}#lofiWrap{padding-top:52px}
   #lofi section{display:block}#lofi h2{position:static;margin-bottom:16px}
   body.lofi .cv{display:none}
 }
