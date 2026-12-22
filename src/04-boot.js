@@ -33,7 +33,8 @@ function stillTo(id) { // lean towards an item's object, into the space the pane
 function tagAt(x, y, html) { // the label by the pointer (null hides it)
   if (html == null) { tag.style.opacity = 0; return; } tag.innerHTML = html; tag.style.left = x + 'px'; tag.style.top = y + 'px';
   const left = inAr() ? x - 30 - tag.offsetWidth > 0 : x + 30 + tag.offsetWidth > innerWidth; // (in Arabic it sits left of the pointer, where there's room)
-  tag.style.transform = left ? 'translate(calc(-100% - 14px),14px)' : 'translate(14px,14px)'; tag.style.opacity = 1;
+  const up = y + 14 + tag.offsetHeight > innerHeight - 70; // (low on the desk: above the pointer, clear of the bar)
+  tag.style.transform = `translate(${left ? 'calc(-100% - 14px)' : '14px'},${up ? 'calc(-100% - 14px)' : '14px'})`; tag.style.opacity = 1;
 }
 still.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const h = !current && hotAt(e.clientX, e.clientY); still.style.cursor = h ? 'pointer' : ''; if (!h) return tagAt(0, 0, null); const it = itemL(h[1]); tagAt(e.clientX, e.clientY, `${esc(it.tag)}<small>${esc(it.hint)}</small>`); });
 still.addEventListener('pointerleave', () => tagAt(0, 0, null));

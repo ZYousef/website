@@ -71,6 +71,7 @@ const FN_TAG = { // name and hint for objects whose click is an action rather th
 const nameOf = p => FN_TAG[p]?.()?.[0] ?? itemL(ACTION[p]).tag;
 const tagOf = p => `${esc(nameOf(p))}<small>${esc(hintOf(p))}</small>`;
 const hintOf = p => p === 'phone' && current === 'sulala' ? tr('phone.app') : FN_TAG[p]?.()?.[1] ?? itemL(ACTION[p]).hint;
+const opened = p => ACTION[p] === current && !FN_TAG[p] && !ZM.on && p !== 'phone' && !p.startsWith('tape'); // open already, and a click on it would do nothing more: no label, no highlight
 renderer.domElement.addEventListener('pointermove', e => {
   READ.ptr = performance.now(); // (a pointer moving over the room: full frame rate again, for hover and sway)
   if (e.pointerType === 'mouse') { smooth.target = [(e.clientX / SZ.w - .5), (e.clientY / SZ.h - .5)]; }
@@ -81,7 +82,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 let hoverAt = null;
 function doHover() {
   if (!hoverAt) return; if (cam.t < 1) { tagAt(0, 0, null); return; } const e = hoverAt; hoverAt = null;
-  const p = current === 'window' ? pickOut(e.x, e.y) : pickAt(e.x, e.y);
+  let p = current === 'window' ? pickOut(e.x, e.y) : pickAt(e.x, e.y); if (p && opened(p)) p = null;
   const reading = ZM.on && !!p && (p === ZM.obj || ACTION[p] === current); // over what's being read: a zoom cursor, no label in the way
   const corner = reading && p === 'folder' && resumeCorner(e.x, e.y); // (except the résumé's page number: it says it turns the page)
   if (screenState.mode === 'menu') { const c = p === 'crt' ? crtPx(e.x, e.y) : null, r = !c ? -1 : langOn() && inBox(c, LANG_AT) ? -2 : menuHit(c[1]); if (r !== screenState.hover) { screenState.hover = r; drawScreen(); } } // light up the row under the pointer
@@ -100,8 +101,9 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (ZM.on && (p === ZM.obj || ACTION[p] === current)) { zoomTo(ZM.z > .9 ? ZM.tap : 1, e.clientX, e.clientY, .55); return; } // what you're reading: zoom in about the tap, or back out
   if (p === 'phone' && current === 'sulala' && !(webObj && CAN_FRAME)) { const uv = phoneUV(e.clientX, e.clientY); if (uv) phoneTap(uv.x * 600, (1 - uv.y) * 1300); return; }
   if (p === 'crt' && crtClick(e.clientX, e.clientY)) { tag.innerHTML = tagOf(p); return; }
-  const a = ACTION[p]; typeof a === 'function' ? a() : select(a);
-  if (typeof a === 'function') tag.innerHTML = tagOf(p);
+  if (opened(p)) return;
+  const a = ACTION[p]; if (typeof a === 'function') { a(); tag.innerHTML = tagOf(p); return; }
+  tagAt(0, 0, null); rimOn(hover = null); select(a); // (the label and the highlight go at once, also when the pointer stays where it is)
 });
 renderer.domElement.addEventListener('pointerleave', () => { hoverAt = null; hover = null; rimOn(null); tagAt(0, 0, null); });
 
